@@ -1005,6 +1005,9 @@ func (s *OpenAIGatewayService) handleCompatErrorResponse(
 		errType = "api_error"
 	}
 
+	if resp.StatusCode == http.StatusBadRequest {
+		upstreamMsg = preserveSessionTurnLimitErrorCode(body, upstreamMsg)
+	}
 	writeError(c, resp.StatusCode, errType, upstreamMsg)
 	return nil, fmt.Errorf("upstream error: %d %s", resp.StatusCode, upstreamMsg)
 }

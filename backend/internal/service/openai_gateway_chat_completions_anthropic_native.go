@@ -115,9 +115,16 @@ func (s *OpenAIGatewayService) forwardChatCompletionsViaNativeAnthropic(
 		proxyURL = account.Proxy.URL()
 	}
 
-	resp, forwardedBody, err := s.sendNativeAnthropicUpstream(ctx, c, account, anthropicBody, apiKey, targetURL, proxyURL, reqStream, startTime, body)
+	upstreamCtx, releaseUpstreamCtx := detachStreamUpstreamContext(ctx, reqStream)
+	upstreamReq, forwardedBody, err := s.buildNativeAnthropicUpstreamRequest(upstreamCtx, c, account, anthropicBody, apiKey, targetURL, body)
+	releaseUpstreamCtx()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("build upstream request: %w", err)
+	}
+
+	resp, err := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
+	if err != nil {
+		return nil, s.handleOpenAIUpstreamTransportError(ctx, c, account, err, true)
 	}
 	defer func() { _ = resp.Body.Close() }()
 

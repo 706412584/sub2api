@@ -419,7 +419,6 @@ func (s *GatewayService) Forward(ctx context.Context, c *gin.Context, account *A
 	lastWireBody := body
 	retryStart := time.Now()
 	retriedRotatedToken := false
-	turnLimitRetry := turnLimitState(c, startTime)
 	for attempt := 1; attempt <= maxRetryAttempts; attempt++ {
 		// 构建上游请求（每次重试需要重新构建，因为请求体需要重新读取）
 		upstreamCtx, releaseUpstreamCtx := detachStreamUpstreamContext(ctx, reqStream)
@@ -430,11 +429,6 @@ func (s *GatewayService) Forward(ctx context.Context, c *gin.Context, account *A
 		}
 		// 记录本次实际发送的 wire body；只有请求成功后才写回 ParsedRequest，避免 400 retry 基于已签名 CCH 再改写。
 		lastWireBody = wireBody
-
-		// 让超限恢复复用当前已鉴权的请求模板生成一次模型摘要；未触发时完全不额外发请求。
-		turnLimitRetry.bind(upstreamReq, func(probe *http.Request) (*http.Response, error) {
-			return s.httpUpstream.DoWithTLS(probe, proxyURL, account.ID, account.Concurrency, tlsProfile)
-		})
 
 		// 发送请求
 		resp, err = s.httpUpstream.DoWithTLS(upstreamReq, proxyURL, account.ID, account.Concurrency, tlsProfile)
@@ -463,14 +457,6 @@ func (s *GatewayService) Forward(ctx context.Context, c *gin.Context, account *A
 			if readErr == nil {
 				_ = resp.Body.Close()
 
-				if attempt < maxRetryAttempts {
-					if retryBody, ok := turnLimitRetry.prepare(ctx, c, resp.StatusCode, body, respBody); ok {
-						if err := replaceBody(retryBody); err != nil {
-							return nil, err
-						}
-						continue
-					}
-				}
 				if s.shouldRectifySignatureError(ctx, account, respBody, reqModel) {
 					appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 						ProxyID:            opsUpstreamProxyID(account),

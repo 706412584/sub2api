@@ -130,7 +130,6 @@ func (s *GatewayService) ForwardAsChatCompletions(
 	var upstreamReq *http.Request
 	var forwardedBody []byte
 	var resp *http.Response
-	turnLimitRetry := turnLimitState(c, startTime)
 	for retriedRotatedToken := false; ; {
 		upstreamCtx, releaseUpstreamCtx := detachStreamUpstreamContext(ctx, reqStream)
 		upstreamReq, forwardedBody, err = s.buildUpstreamRequest(upstreamCtx, c, account, anthropicBody, token, tokenType, mappedModel, reqStream, shouldMimicClaudeCode)
@@ -138,9 +137,6 @@ func (s *GatewayService) ForwardAsChatCompletions(
 		if err != nil {
 			return nil, fmt.Errorf("build upstream request: %w", err)
 		}
-		turnLimitRetry.bind(upstreamReq, func(probe *http.Request) (*http.Response, error) {
-			return s.httpUpstream.DoWithTLS(probe, proxyURL, account.ID, account.Concurrency, s.tlsFPProfileService.ResolveTLSProfile(account))
-		})
 		resp, err = s.httpUpstream.DoWithTLS(upstreamReq, proxyURL, account.ID, account.Concurrency, s.tlsFPProfileService.ResolveTLSProfile(account))
 		if err != nil {
 			if resp != nil && resp.Body != nil {
@@ -149,10 +145,6 @@ func (s *GatewayService) ForwardAsChatCompletions(
 			return nil, s.handleUpstreamTransportError(ctx, c, account, err, OpsUpstreamErrorEvent{
 				UpstreamURL: safeUpstreamURL(upstreamReq.URL.String()),
 			})
-		}
-		if retryBody, ok := turnLimitRetry.prepareResponse(ctx, c, resp, anthropicBody); ok {
-			anthropicBody = retryBody
-			continue
 		}
 		if resp.StatusCode == http.StatusUnauthorized && !retriedRotatedToken {
 			if rotatedToken := s.rotatedClaudeAccessToken(ctx, account, token); rotatedToken != "" {
@@ -204,7 +196,7 @@ func (s *GatewayService) ForwardAsChatCompletions(
 			}
 		}
 
-		writeGatewayCCError(c, mapUpstreamStatusCode(resp.StatusCode), "server_error", upstreamMsg)
+		writeGatewayCCError(c, mapUpstreamStatusCode(resp.StatusCode), "server_error", preserveSessionTurnLimitErrorCode(respBody, upstreamMsg))
 		return nil, fmt.Errorf("upstream error: %d %s", resp.StatusCode, upstreamMsg)
 	}
 

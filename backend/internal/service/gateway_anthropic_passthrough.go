@@ -94,7 +94,6 @@ func (s *GatewayService) forwardAnthropicAPIKeyPassthroughWithInput(
 
 	var resp *http.Response
 	retryStart := time.Now()
-	turnLimitRetry := turnLimitState(c, input.StartTime)
 	for attempt := 1; attempt <= maxRetryAttempts; attempt++ {
 		upstreamCtx, releaseUpstreamCtx := detachStreamUpstreamContext(ctx, input.RequestStream)
 		upstreamReq, wireBody, err := s.buildUpstreamRequestAnthropicAPIKeyPassthrough(upstreamCtx, c, account, input.Body, token)
@@ -110,10 +109,6 @@ func (s *GatewayService) forwardAnthropicAPIKeyPassthroughWithInput(
 			input.Body = input.Parsed.Body.Bytes()
 		}
 
-		turnLimitRetry.bind(upstreamReq, func(probe *http.Request) (*http.Response, error) {
-			return s.httpUpstream.DoWithTLS(probe, proxyURL, account.ID, account.Concurrency, s.tlsFPProfileService.ResolveTLSProfile(account))
-		})
-
 		resp, err = s.httpUpstream.DoWithTLS(upstreamReq, proxyURL, account.ID, account.Concurrency, s.tlsFPProfileService.ResolveTLSProfile(account))
 		if err != nil {
 			if resp != nil && resp.Body != nil {
@@ -125,19 +120,7 @@ func (s *GatewayService) forwardAnthropicAPIKeyPassthroughWithInput(
 			})
 		}
 
-		if attempt < maxRetryAttempts {
-			if retryBody, ok := turnLimitRetry.prepareResponse(ctx, c, resp, wireBody); ok {
-				input.Body = retryBody
-				if input.Parsed != nil {
-					if err := input.Parsed.ReplaceBody(retryBody); err != nil {
-						return nil, err
-					}
-				}
-				continue
-			}
-		}
-
-		// 除明确的会话容量拒绝外，透传仍禁止 400 请求体降级重试。
+		// 透传分支禁止 400 请求体降级重试（该重试会改写请求体）
 		if resp.StatusCode >= 400 && resp.StatusCode != 400 && s.shouldRetryUpstreamError(account, resp.StatusCode) {
 			if attempt < maxRetryAttempts {
 				elapsed := time.Since(retryStart)

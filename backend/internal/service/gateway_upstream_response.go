@@ -343,6 +343,30 @@ func extractUpstreamErrorCode(body []byte) string {
 	return ""
 }
 
+const sessionTurnLimitErrorCode = "session_turn_limit_exceeded"
+
+// preserveSessionTurnLimitErrorCode keeps the relay's turn-limit code visible
+// when an error writer rebuilds the upstream body from error.message only.
+// Clients such as cc-haha match this code in the error text to trigger their
+// automatic /compact recovery.
+func preserveSessionTurnLimitErrorCode(body []byte, message string) string {
+	if strings.TrimSpace(extractUpstreamErrorCode(body)) != sessionTurnLimitErrorCode {
+		return message
+	}
+	if strings.Contains(message, sessionTurnLimitErrorCode) {
+		return message
+	}
+	if strings.TrimSpace(message) == "" {
+		return sessionTurnLimitErrorCode
+	}
+	return sessionTurnLimitErrorCode + ": " + message
+}
+
+func isSessionTurnLimitError(body []byte, message string) bool {
+	return strings.TrimSpace(extractUpstreamErrorCode(body)) == sessionTurnLimitErrorCode ||
+		strings.Contains(message, sessionTurnLimitErrorCode)
+}
+
 func isCountTokensUnsupported404(statusCode int, body []byte) bool {
 	if statusCode != http.StatusNotFound {
 		return false
@@ -481,7 +505,7 @@ func (s *GatewayService) handleErrorResponse(ctx context.Context, resp *http.Res
 			if errType == "" {
 				errType = "invalid_request_error"
 			}
-			message := upstreamMsg
+			message := preserveSessionTurnLimitErrorCode(body, upstreamMsg)
 			if message == "" {
 				message = "Upstream rejected the request"
 			}

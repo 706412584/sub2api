@@ -1058,7 +1058,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	httpInvalidEncryptedContentRetryTried := false
 	compactModelFallbackRetried := false
 	agentTaskRecoveryTried := false
-	turnLimitRetry := turnLimitState(c, startTime)
 	rejectedFieldRetryState := openAIResponsesRejectedFieldRetryStateForRequest(c, body)
 	for {
 		// Build upstream request
@@ -1088,9 +1087,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		}
 
 		// Send request
-		turnLimitRetry.bind(upstreamReq, func(probe *http.Request) (*http.Response, error) {
-			return s.doOpenAIUpstream(probe, proxyURL, account)
-		})
 		upstreamStart := time.Now()
 		resp, err := s.doOpenAIUpstream(upstreamReq, proxyURL, account)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
@@ -1127,13 +1123,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			_ = resp.Body.Close()
 			resp.Body = io.NopCloser(bytes.NewReader(respBody))
 
-			if retryBody, ok := turnLimitRetry.prepare(ctx, c, resp.StatusCode, body, respBody); ok {
-				body = retryBody
-				requestView = newOpenAIRequestView(body)
-				reqBody = nil
-				rejectedFieldRetryState.remember(body)
-				continue
-			}
 			upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(respBody))
 			upstreamMsg = sanitizeUpstreamErrorMessage(upstreamMsg)
 			upstreamCode := extractUpstreamErrorCode(respBody)
