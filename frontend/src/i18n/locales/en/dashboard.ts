@@ -55,6 +55,8 @@ export default {
     batchImageAgentDesc: 'Copy instructions for an agent',
     viewUsage: 'View Usage',
     checkDetailedLogs: 'Check detailed usage logs',
+    dailyCheckin: 'Daily Check-in',
+    dailyCheckinReward: 'Claim {amount} balance',
     redeemCode: 'Redeem Code',
     addBalanceWithCode: 'Add balance with a code'
   },

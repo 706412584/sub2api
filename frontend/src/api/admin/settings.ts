@@ -685,6 +685,10 @@ export interface SystemSettings {
   payment_enabled: boolean;
   risk_control_enabled: boolean;
 
+  // Daily check-in
+  checkin_enabled: boolean;
+  checkin_reward_amount: number;
+
   // Cyber session block
   cyber_policy_user_allowlist: string;
   cyber_session_block_enabled: boolean;
@@ -1010,6 +1014,8 @@ export interface UpdateSettingsRequest {
   // Payment configuration
   payment_enabled?: boolean;
   risk_control_enabled?: boolean;
+  checkin_enabled?: boolean;
+  checkin_reward_amount?: number;
 
   // Cyber session block
   cyber_policy_user_allowlist?: string;

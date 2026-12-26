@@ -55,6 +55,9 @@ declare module 'vue-router' {
      */
     requiresRiskControl?: boolean
 
+    /** 是否要求每日签到功能开启（checkin_enabled，opt-in）。 */
+    requiresCheckin?: boolean
+
     /**
      * 是否要求订阅功能开关（subscription_enabled，opt-out）未被显式关闭
      * @default false

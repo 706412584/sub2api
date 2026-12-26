@@ -787,6 +787,8 @@ const (
 	SettingKeyBalanceLowNotifyEnabled     = "balance_low_notify_enabled"      // 全局开关
 	SettingKeyBalanceLowNotifyThreshold   = "balance_low_notify_threshold"    // 默认阈值（USD）
 	SettingKeyBalanceLowNotifyRechargeURL = "balance_low_notify_recharge_url" // 充值页面 URL
+	SettingKeyCheckinEnabled              = "checkin_enabled"                 // 每日签到领余额开关
+	SettingKeyCheckinRewardAmount         = "checkin_reward_amount"           // 每日签到固定奖励金额（USD）
 
 	// 订阅到期提醒
 	SettingKeySubscriptionExpiryNotifyEnabled = "subscription_expiry_notify_enabled" // 订阅到期提醒全局开关，默认开启

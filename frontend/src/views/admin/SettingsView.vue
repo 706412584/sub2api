@@ -4155,6 +4155,49 @@
           </div>
 
 
+          <!-- Daily Check-in Reward Settings -->
+          <div class="card">
+            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t('checkin.adminTitle') }}
+              </h2>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {{ t('checkin.adminDescription') }}
+              </p>
+            </div>
+            <div class="space-y-4 p-6">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t('checkin.adminEnabled') }}
+                  </label>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">
+                    {{ t('checkin.adminEnabledHint') }}
+                  </p>
+                </div>
+                <label class="toggle">
+                  <input v-model="form.checkin_enabled" type="checkbox" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div v-if="form.checkin_enabled">
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('checkin.adminRewardAmount') }}
+                </label>
+                <input
+                  v-model.number="form.checkin_reward_amount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  class="input w-40"
+                />
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('checkin.adminRewardAmountHint') }}
+                </p>
+              </div>
+            </div>
+          </div>
+
           <!-- Usage Records Settings -->
           <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -11050,6 +11093,9 @@ const form = reactive<SettingsForm>({
   affiliate_enabled: false,
   // Allow user view error requests
   allow_user_view_error_requests: false,
+  // Daily check-in reward
+  checkin_enabled: false,
+  checkin_reward_amount: 0,
 });
 
 // 人机验证 UI 状态：单卡片「总开关 + 服务商单选」，落库仍是三个独立
@@ -12830,6 +12876,8 @@ async function saveSettings() {
       // Affiliate (邀请返利) feature switch
       affiliate_enabled: form.affiliate_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,
+      checkin_enabled: Boolean(form.checkin_enabled),
+      checkin_reward_amount: Number(form.checkin_reward_amount) || 0,
     };
 
     // 仅当 openai_fast_policy_settings 已成功从后端加载时才回写，

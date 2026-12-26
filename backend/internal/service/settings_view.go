@@ -309,6 +309,10 @@ type SystemSettings struct {
 	BalanceLowNotifyThreshold   float64
 	BalanceLowNotifyRechargeURL string
 
+	// 每日签到领余额
+	CheckinEnabled      bool
+	CheckinRewardAmount float64
+
 	// 订阅到期提醒
 	SubscriptionExpiryNotifyEnabled bool
 
@@ -393,6 +397,10 @@ type PublicSettings struct {
 	AccountQuotaNotifyEnabled   bool
 	BalanceLowNotifyThreshold   float64
 	BalanceLowNotifyRechargeURL string
+
+	// 每日签到领余额
+	CheckinEnabled      bool    `json:"checkin_enabled"`
+	CheckinRewardAmount float64 `json:"checkin_reward_amount"`
 
 	// Channel Monitor feature
 	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`

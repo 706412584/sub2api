@@ -129,6 +129,11 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Risk Control',
   }),
+  checkin: defineFlag({
+    key: 'checkin_enabled',
+    mode: 'opt-in',
+    label: 'Daily Check-in',
+  }),
   affiliate: defineFlag({
     key: 'affiliate_enabled',
     mode: 'opt-in',

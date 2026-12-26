@@ -570,6 +570,12 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.BalanceLowNotifyRechargeURL != after.BalanceLowNotifyRechargeURL {
 		changed = append(changed, "balance_low_notify_recharge_url")
 	}
+	if before.CheckinEnabled != after.CheckinEnabled {
+		changed = append(changed, "checkin_enabled")
+	}
+	if before.CheckinRewardAmount != after.CheckinRewardAmount {
+		changed = append(changed, "checkin_reward_amount")
+	}
 	if before.SubscriptionExpiryNotifyEnabled != after.SubscriptionExpiryNotifyEnabled {
 		changed = append(changed, "subscription_expiry_notify_enabled")
 	}

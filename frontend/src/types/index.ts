@@ -287,6 +287,12 @@ export interface PublicSettings {
   service_quota_enabled: boolean
   affiliate_enabled: boolean
   allow_user_view_error_requests?: boolean
+  /** Daily check-in feature switch and fixed balance reward. */
+  checkin_enabled?: boolean
+  checkin_reward_amount?: number
+  checkin_reward_mode?: 'fixed' | 'random'
+  checkin_reward_min_amount?: number
+  checkin_reward_max_amount?: number
   /** True when the deployment configures MCP_PUBLIC_URL; MCP is disabled otherwise. */
   mcp_enabled?: boolean
 }
