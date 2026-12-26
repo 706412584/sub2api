@@ -82,20 +82,21 @@ func (p *Proxy) EgressChainURL(ctx context.Context, repo ProxyRepository) string
 
 type ProxyWithAccountCount struct {
 	Proxy
-	AccountCount   int64  `json:"account_count"`
-	LatencyMs      *int64 `json:"latency_ms,omitempty"`
-	LatencyStatus  string `json:"latency_status"`
-	LatencyMessage string `json:"latency_message"`
-	IPAddress      string `json:"ip_address"`
-	Country        string `json:"country"`
-	CountryCode    string `json:"country_code"`
-	Region         string `json:"region"`
-	City           string `json:"city"`
-	QualityStatus  string `json:"quality_status"`
-	QualityScore   *int   `json:"quality_score,omitempty"`
-	QualityGrade   string `json:"quality_grade"`
-	QualitySummary string `json:"quality_summary"`
-	QualityChecked *int64 `json:"quality_checked,omitempty"`
+	AccountCount   int64      `json:"account_count"`
+	LatencyMs      *int64     `json:"latency_ms,omitempty"`
+	LatencyStatus  string     `json:"latency_status"`
+	LatencyMessage string     `json:"latency_message"`
+	LatencyChecked *time.Time `json:"latency_checked,omitempty"`
+	IPAddress      string     `json:"ip_address"`
+	Country        string     `json:"country"`
+	CountryCode    string     `json:"country_code"`
+	Region         string     `json:"region"`
+	City           string     `json:"city"`
+	QualityStatus  string     `json:"quality_status"`
+	QualityScore   *int       `json:"quality_score,omitempty"`
+	QualityGrade   string     `json:"quality_grade"`
+	QualitySummary string     `json:"quality_summary"`
+	QualityChecked *int64     `json:"quality_checked,omitempty"`
 }
 
 type ProxyAccountSummary struct {

@@ -281,6 +281,11 @@ export default {
     ccsClientSelect: {
       title: 'Select Client',
       description: 'Please select the client type to import to CC-Switch:',
+      transportTitle: 'Select Codex Transport',
+      codexHttp: 'Codex CLI (HTTP)',
+      codexHttpDesc: 'Use HTTP streaming',
+      codexWebSocket: 'Codex CLI (WebSocket)',
+      codexWebSocketDesc: 'Requires WebSocket support on the gateway and any reverse proxy',
       claudeCode: 'Claude Code',
       claudeCodeDesc: 'Import as Claude Code configuration',
       geminiCli: 'Gemini CLI',
@@ -372,6 +377,7 @@ export default {
     model: 'Model',
     requestedModel: 'Requested',
     upstreamModel: 'Upstream',
+    responseModel: 'Actual response model',
 	  sentUpstreamModel: 'Sent upstream',
 	  upstreamResponseModel: 'Upstream response',
 	  upstreamModelMismatch: 'Response model mismatch',
@@ -451,6 +457,7 @@ export default {
     original: 'Original',
     billed: 'Billed',
     noRecords: 'No usage records found. Try adjusting your filters.',
+    statsUnavailable: 'Usage statistics unavailable',
     failedToLoad: 'Failed to load usage logs',
     noDataToExport: 'No data to export',
     exportSuccess: 'Usage data exported successfully',
@@ -515,7 +522,8 @@ export default {
       zhipu: 'Zhipu GLM',
       deepseek: 'DeepSeek',
       minimax: 'MiniMax',
-      opencode_go: 'OpenCode'
+      opencode_go: 'OpenCode',
+      ollama_cloud: 'Ollama Cloud'
     },
     // Check modes (how a monitor performs its checks)
     checkMode: {
@@ -1020,6 +1028,8 @@ export default {
     results: 'results',
     page: 'Page',
     pageOf: 'Page {page} of {total}',
+    pageOfAtLeast: 'Page {page} of at least {total}',
+    ofAtLeast: 'of at least',
     previous: 'Previous',
     next: 'Next',
     perPage: 'Per page',

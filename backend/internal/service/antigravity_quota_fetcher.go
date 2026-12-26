@@ -21,10 +21,11 @@ const (
 	forbiddenTypeForbidden  = "forbidden"
 
 	// 机器可读的错误码
-	errorCodeForbidden       = "forbidden"
-	errorCodeUnauthenticated = "unauthenticated"
-	errorCodeRateLimited     = "rate_limited"
-	errorCodeNetworkError    = "network_error"
+	errorCodeForbidden          = "forbidden"
+	errorCodeUnauthenticated    = "unauthenticated"
+	errorCodeAccessTokenExpired = "access_token_expired"
+	errorCodeRateLimited        = "rate_limited"
+	errorCodeNetworkError       = "network_error"
 )
 
 // AntigravityQuotaFetcher 从 Antigravity API 获取额度
@@ -144,7 +145,7 @@ func (f *AntigravityQuotaFetcher) applyAntigravityQuotaGroups(ctx context.Contex
 	usageInfo.AntigravityQuotaGroups = buildAntigravityQuotaGroups(summary)
 }
 
-// normalizeTier 将原始 tier 字符串归一化为 FREE/PRO/ULTRA/UNKNOWN
+// normalizeTier 将原始 tier 字符串归一化为 FREE/PLUS/PRO/ULTRA/UNKNOWN
 func normalizeTier(raw string) string {
 	if raw == "" {
 		return ""
@@ -155,6 +156,8 @@ func normalizeTier(raw string) string {
 		return "ULTRA"
 	case strings.Contains(lower, "pro"):
 		return "PRO"
+	case strings.Contains(lower, "plus"):
+		return "PLUS"
 	case strings.Contains(lower, "free"):
 		return "FREE"
 	default:
@@ -180,7 +183,7 @@ func (f *AntigravityQuotaFetcher) buildUsageInfo(modelsResp *antigravity.FetchAv
 		}
 
 		// remainingFraction 是剩余比例 (0.0-1.0)，转换为使用率百分比
-		utilization := int((1.0 - modelInfo.QuotaInfo.RemainingFraction) * 100)
+		utilization := (1.0 - modelInfo.QuotaInfo.RemainingFraction) * 100
 
 		info.AntigravityQuota[modelName] = &AntigravityModelQuota{
 			Utilization: utilization,

@@ -734,10 +734,10 @@ func StripEmptyTextBlocks(body []byte) []byte {
 	return out
 }
 
-// isClaude55SignedThinkingModel identifies models (including Fable/Mythos 5.2) whose default thinking mode
+// isClaude55SignedThinkingModel identifies models (including Claude 5.6) whose default thinking mode
 // requires signed history to survive protocol conversion and request filtering.
 func isClaude55SignedThinkingModel(model string) bool {
-	return claude.IsOpus55(model) || claude.IsSonnet55(model) || claude.IsHaiku55(model) || claude.IsFable52(model) || claude.IsMythos52(model)
+	return claude.PreservesThinkingSignatures(model)
 }
 
 // validateClaude55Request rejects settings that the upstream cannot honor.
@@ -745,6 +745,13 @@ func isClaude55SignedThinkingModel(model string) bool {
 func validateClaude55Request(body []byte, model string) error {
 	if !isClaude55SignedThinkingModel(model) {
 		return nil
+	}
+	if claude.Claude56ModelID(model) != "" {
+		for _, field := range []string{"temperature", "top_p", "top_k", "thinking.budget_tokens"} {
+			if res := gjson.GetBytes(body, field); res.Exists() && res.Type != gjson.Null {
+				return fmt.Errorf("%s does not support %s; omit it", model, field)
+			}
+		}
 	}
 	isSonnet55 := claude.IsSonnet55(model)
 	isHaiku55 := claude.IsHaiku55(model)
@@ -835,7 +842,7 @@ func validateClaude55Request(body []byte, model string) error {
 // 策略 (anthropic-strict only)：
 //   - 当 thinking.type 不是 "enabled"/"adaptive"：移除所有 thinking 相关块
 //   - 当 thinking.type 是 "enabled"/"adaptive"：移除缺失/无效 signature 的 thinking 块（避免 400）
-//   - 对要求签名历史完整的 5.5 模型，一旦有无效块，移除历史中的全部 thinking 块
+//   - 对要求签名历史完整的模型，一旦有无效块，移除历史中的全部 thinking 块
 func FilterThinkingBlocks(body []byte, mappedModel string) []byte {
 	if !ShouldPreFilterThinkingBlocks(mappedModel) {
 		return body
@@ -1918,7 +1925,8 @@ func ApplyThinkingEnabledFallback(effort *string, body []byte, mappedModel strin
 }
 
 // NormalizeGLMOpenAIReasoningEffort rewrites OpenAI Chat Completions
-// reasoning_effort values to the GLM native scale used by z.ai: high/max.
+// reasoning_effort values to the GLM native scale used by z.ai: high/max
+// (plus native low on forced-thinking 3-tier models like glm-5.3/5.3-flash/5.4).
 // It only applies to glm-* mapped models and leaves all other providers untouched.
 func NormalizeGLMOpenAIReasoningEffort(body []byte, mappedModel string) ([]byte, bool) {
 	lower := strings.ToLower(strings.TrimSpace(mappedModel))
@@ -1937,7 +1945,7 @@ func NormalizeGLMOpenAIReasoningEffort(body []byte, mappedModel string) ([]byte,
 	}
 
 	mapped := normalizeGLMOpenAIReasoningEffort(raw)
-	if isGLM53Model(mappedModel) && mapped == "high" && normalizeEffortToken(raw) == "low" {
+	if isGLMThreeTierForcedThinkingModel(mappedModel) && mapped == "high" && normalizeEffortToken(raw) == "low" {
 		mapped = "low"
 	}
 	if mapped == "" || mapped == raw {
@@ -1956,15 +1964,20 @@ func normalizeEffortToken(raw string) string {
 	return strings.NewReplacer("-", "", "_", "", " ", "").Replace(value)
 }
 
-func isGLM53Model(model string) bool {
-	trimmed := strings.TrimSpace(model)
-	if strings.EqualFold(trimmed, "glm-5.3") {
-		return true
-	}
+func isGLMThreeTierForcedThinkingModel(model string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(model))
 	// 兼容 z-ai/glm-5.3-free、z-ai/glm-5.3-flash 等经 z-ai 前缀的 GLM-5.3 模型：
 	// 这些模型上游多采用相同的 effort 枚举（low/high/max），需要同样做归一化，
 	// 否则 CC 下发 xhigh 会被上游 400 拒绝。
-	return strings.HasPrefix(strings.ToLower(trimmed), "z-ai/glm-5.3")
+	if strings.HasPrefix(normalized, "z-ai/glm-5.3") {
+		return true
+	}
+	switch normalized {
+	case "glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "glm-5.4":
+		return true
+	default:
+		return strings.HasPrefix(normalized, "glm-5.3-") || strings.HasPrefix(normalized, "glm-5.4-")
+	}
 }
 
 func normalizeGLMOpenAIReasoningEffort(raw string) string {
@@ -1984,10 +1997,11 @@ func normalizeGLMOpenAIReasoningEffort(raw string) string {
 }
 
 // NormalizeGLM53AnthropicThinking maps explicit client thinking effort onto the
-// GLM-5.3 Anthropic-compatible scale. Requests without an effort or thinking
-// preference are left unchanged so the upstream default remains in effect.
+// GLM-5.3 / GLM-5.4 Anthropic-compatible scale (low / high / max). Requests
+// without an effort or thinking preference are left unchanged so the upstream
+// default remains in effect.
 func NormalizeGLM53AnthropicThinking(body []byte, mappedModel string) ([]byte, bool) {
-	if !isGLM53Model(mappedModel) {
+	if !isGLMThreeTierForcedThinkingModel(mappedModel) {
 		return body, false
 	}
 

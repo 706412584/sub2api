@@ -19,7 +19,7 @@ const (
 	windowsCreateNoWindow        = 0x08000000
 )
 
-func platformRestart() error {
+func fallbackRestartService() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("resolve executable path: %w", err)

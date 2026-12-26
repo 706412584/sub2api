@@ -123,16 +123,17 @@ func classifyAntigravity429(body []byte) antigravity429Category {
 		return antigravity429Unknown
 	}
 	lowerBody := strings.ToLower(string(body))
-	// model_capacity 优先判定（对齐参考项目）：容量耗尽是全账号共享的上游容量池，
-	// 必须先于其他关键词检查，避免被 "resource has been exhausted" 类字样误判。
-	for _, keyword := range antigravityModelCapacityKeywords {
-		if strings.Contains(lowerBody, keyword) {
-			return antigravity429ModelCapacity
-		}
-	}
+	// 明确 QUOTA_EXHAUSTED 优先：Google 配额耗尽文案同时含 "capacity on this
+	// model"，若先命中容量关键词会被误判为全账号共享容量。
 	for _, keyword := range antigravityQuotaExhaustedKeywords {
 		if strings.Contains(lowerBody, keyword) {
 			return antigravity429QuotaExhausted
+		}
+	}
+	// model_capacity：容量耗尽是全账号共享的上游容量池，必须先于限流/未知判定。
+	for _, keyword := range antigravityModelCapacityKeywords {
+		if strings.Contains(lowerBody, keyword) {
+			return antigravity429ModelCapacity
 		}
 	}
 	if info := parseAntigravitySmartRetryInfo(body); info != nil && !info.IsModelCapacityExhausted {

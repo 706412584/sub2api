@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build linux || darwin || freebsd || netbsd || openbsd
 
 package sysutil
 
@@ -10,19 +10,21 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 )
 
-// platformRestart spawns a detached /bin/sh helper that waits for the current
-// process to exit, then relaunches the (possibly freshly updated) binary and
-// health-checks it. If the new binary fails to become healthy, the helper
-// restores exe + ".backup" (left by replaceExecutableAtomically) and retries,
-// so a broken update rolls back automatically instead of leaving the service
-// down. This works for manual nohup deployments and does not require systemd.
-func platformRestart() error {
+// fallbackRestartService spawns a detached /bin/sh helper that waits for the
+// current process to exit, then relaunches the (possibly freshly updated)
+// binary and health-checks it. If the new binary fails to become healthy, the
+// helper restores exe + ".backup" (left by replaceExecutableAtomically) and
+// retries, so a broken update rolls back automatically instead of leaving the
+// service down. This works for manual nohup deployments and does not require
+// systemd.
+func fallbackRestartService() error {
 	if runtime.GOOS != "linux" {
-		log.Printf("Service restart via helper only supports Linux (current OS: %s)", runtime.GOOS)
-		return fmt.Errorf("service restart not supported on %s", runtime.GOOS)
+		log.Printf("Unsupervised service restart via exit is only supported on Linux with systemd (current OS: %s)", runtime.GOOS)
+		return nil
 	}
 
 	exe, err := os.Executable()
@@ -31,6 +33,16 @@ func platformRestart() error {
 	}
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
+	}
+	// Non-Linux Unix deployments fall back to graceful SIGTERM (systemd restarts).
+	if runtime.GOOS != "linux" {
+		go func() {
+			time.Sleep(100 * time.Millisecond)
+			if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+				os.Exit(0)
+			}
+		}()
+		return nil
 	}
 
 	workDir, err := os.Getwd()

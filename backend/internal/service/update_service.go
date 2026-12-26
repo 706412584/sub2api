@@ -24,6 +24,7 @@ import (
 	"time"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/sysutil"
 )
 
 var (
@@ -90,6 +91,10 @@ type UpdateService struct {
 	// available, downloads use a client built for that proxy instead of the
 	// startup-injected githubClient.
 	updateProxyProvider func() (string, error)
+
+	// Optional test seams; nil uses production sysutil implementations.
+	executablePathFn func() (string, error)
+	verifyBinaryFn   func(ctx context.Context, path string) error
 }
 
 // NewUpdateService creates a new UpdateService
@@ -295,14 +300,11 @@ func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []
 		}
 	}
 
-	// Get current executable path
-	exePath, err := os.Executable()
+	// Resolve canonical on-disk executable path (safe across multiple hot reloads on Linux
+	// where /proc/self/exe would otherwise follow a renamed ".backup" inode).
+	exePath, err := s.resolveExecutablePath()
 	if err != nil {
 		return fmt.Errorf("failed to get executable path: %w", err)
-	}
-	exePath, err = filepath.EvalSymlinks(exePath)
-	if err != nil {
-		return fmt.Errorf("failed to resolve symlinks: %w", err)
 	}
 
 	exeDir := filepath.Dir(exePath)
@@ -328,15 +330,25 @@ func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []
 		}
 	}
 
-	// Extract binary from archive
-	newBinaryPath := filepath.Join(tempDir, "sub2api")
+	// Extract binary from archive (preserve .exe extension on Windows so preflight CreateProcess succeeds)
+	extractedName := "sub2api"
+	if runtime.GOOS == "windows" {
+		extractedName = "sub2api.exe"
+	}
+	newBinaryPath := filepath.Join(tempDir, extractedName)
 	if err := s.extractBinary(archivePath, newBinaryPath); err != nil {
 		return fmt.Errorf("extraction failed: %w", err)
 	}
 
-	// Set executable permission before replacement
+	// Set executable permission before verification and replacement
 	if err := os.Chmod(newBinaryPath, 0755); err != nil {
 		return fmt.Errorf("chmod failed: %w", err)
+	}
+
+	// Verify executable format, CPU architecture, and runnable preflight check
+	// BEFORE touching the active binary on disk.
+	if err := s.verifyBinary(ctx, newBinaryPath); err != nil {
+		return fmt.Errorf("binary verification failed: %w", err)
 	}
 
 	return replaceExecutableAtomically(exePath, newBinaryPath)
@@ -368,8 +380,10 @@ func isPlatformFullArchive(name, archiveName string) bool {
 func replaceExecutableAtomically(exePath, newBinaryPath string) error {
 	backupPath := exePath + ".backup"
 
-	// Remove old backup if exists
-	_ = os.Remove(backupPath)
+	// Remove old backup if exists; if locked by a retiring process (e.g. on Windows), move it aside.
+	if removeErr := os.Remove(backupPath); removeErr != nil && !os.IsNotExist(removeErr) {
+		_ = os.Rename(backupPath, fmt.Sprintf("%s.old.%d", backupPath, time.Now().UnixNano()))
+	}
 
 	// Step 1: Move current binary to backup
 	if err := os.Rename(exePath, backupPath); err != nil {
@@ -627,13 +641,9 @@ func runHPatchz(ctx context.Context, hpatchzPath, oldPath, patchPath, outPath st
 
 // Rollback restores the previous version
 func (s *UpdateService) Rollback() error {
-	exePath, err := os.Executable()
+	exePath, err := s.resolveExecutablePath()
 	if err != nil {
 		return fmt.Errorf("failed to get executable path: %w", err)
-	}
-	exePath, err = filepath.EvalSymlinks(exePath)
-	if err != nil {
-		return fmt.Errorf("failed to resolve symlinks: %w", err)
 	}
 
 	backupFile := exePath + ".backup"
@@ -641,12 +651,46 @@ func (s *UpdateService) Rollback() error {
 		return fmt.Errorf("no backup found")
 	}
 
-	// Replace current with backup
+	if err := sysutil.VerifyBinaryForCurrentPlatform(backupFile); err != nil {
+		return fmt.Errorf("backup binary verification failed: %w", err)
+	}
+
+	// Atomic two-step swap (also safe on platforms that disallow renaming directly over an open executable)
+	stagingOld := exePath + ".rollback-old"
+	_ = os.Remove(stagingOld)
+	hadCurrent := false
+	if _, statErr := os.Stat(exePath); statErr == nil {
+		if err := os.Rename(exePath, stagingOld); err != nil {
+			return fmt.Errorf("rollback staging failed: %w", err)
+		}
+		hadCurrent = true
+	}
+
 	if err := os.Rename(backupFile, exePath); err != nil {
+		if hadCurrent {
+			_ = os.Rename(stagingOld, exePath)
+		}
 		return fmt.Errorf("rollback failed: %w", err)
+	}
+	if hadCurrent {
+		_ = os.Remove(stagingOld)
 	}
 
 	return nil
+}
+
+func (s *UpdateService) resolveExecutablePath() (string, error) {
+	if s.executablePathFn != nil {
+		return s.executablePathFn()
+	}
+	return sysutil.TargetExecutableFile("")
+}
+
+func (s *UpdateService) verifyBinary(ctx context.Context, path string) error {
+	if s.verifyBinaryFn != nil {
+		return s.verifyBinaryFn(ctx, path)
+	}
+	return sysutil.VerifyBinaryRunnable(ctx, path)
 }
 
 // ListRollbackVersions returns up to maxRollbackVersions release versions that are
@@ -969,7 +1013,7 @@ func (s *UpdateService) extractBinary(archivePath, destPath string) error {
 
 	// Windows release assets are zip; Linux/macOS use tar.gz.
 	if strings.HasSuffix(strings.ToLower(archivePath), ".zip") {
-		return extractBinaryFromZip(archivePath, destPath, maxBinarySize)
+		return extractBinaryFromZip(archivePath, destPath)
 	}
 
 	f, err := os.Open(archivePath)
@@ -1056,26 +1100,27 @@ func (s *UpdateService) extractBinary(archivePath, destPath string) error {
 	return out.Close()
 }
 
-func extractBinaryFromZip(archivePath, destPath string, maxBinarySize int64) error {
+func extractBinaryFromZip(archivePath, destPath string) error {
 	zr, err := zip.OpenReader(archivePath)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = zr.Close() }()
 
+	const maxBinarySize = 500 * 1024 * 1024
 	for _, entry := range zr.File {
-		if entry.FileInfo().IsDir() {
-			continue
-		}
-		// SECURITY: Prevent Zip Slip / Path Traversal attack
-		if strings.Contains(entry.Name, "..") {
+		cleanName := filepath.ToSlash(entry.Name)
+		if strings.Contains(cleanName, "..") {
 			return fmt.Errorf("path traversal attempt detected: %s", entry.Name)
 		}
-		baseName := filepath.Base(entry.Name)
+		if entry.FileInfo().IsDir() || !entry.Mode().IsRegular() {
+			continue
+		}
+		baseName := filepath.Base(cleanName)
 		if baseName != "sub2api" && baseName != "sub2api.exe" {
 			continue
 		}
-		if int64(entry.UncompressedSize64) > maxBinarySize {
+		if entry.UncompressedSize64 > uint64(maxBinarySize) {
 			return fmt.Errorf("binary too large: %d bytes (max %d)", entry.UncompressedSize64, maxBinarySize)
 		}
 		rc, err := entry.Open()
@@ -1087,22 +1132,20 @@ func extractBinaryFromZip(archivePath, destPath string, maxBinarySize int64) err
 			_ = rc.Close()
 			return err
 		}
-		limited := io.LimitReader(rc, maxBinarySize)
-		_, copyErr := io.Copy(out, limited)
-		closeOutErr := out.Close()
-		closeRCErr := rc.Close()
+		limited := io.LimitReader(rc, maxBinarySize+1)
+		written, copyErr := io.Copy(out, limited)
+		_ = rc.Close()
 		if copyErr != nil {
+			_ = out.Close()
 			return copyErr
 		}
-		if closeOutErr != nil {
-			return closeOutErr
+		if written > maxBinarySize {
+			_ = out.Close()
+			return fmt.Errorf("binary exceeds maximum allowed size (%d bytes)", maxBinarySize)
 		}
-		if closeRCErr != nil {
-			return closeRCErr
-		}
-		return nil
+		return out.Close()
 	}
-	return fmt.Errorf("binary not found in archive")
+	return fmt.Errorf("binary not found in zip archive")
 }
 
 func (s *UpdateService) getFromCache(ctx context.Context) (*UpdateInfo, error) {
