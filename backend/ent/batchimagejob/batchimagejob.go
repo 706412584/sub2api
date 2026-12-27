@@ -23,6 +23,8 @@ const (
 	FieldAccountID = "account_id"
 	// FieldProvider holds the string denoting the provider field in the database.
 	FieldProvider = "provider"
+	// FieldCheckinBalanceAllowed holds the string denoting the checkin_balance_allowed field in the database.
+	FieldCheckinBalanceAllowed = "checkin_balance_allowed"
 	// FieldModel holds the string denoting the model field in the database.
 	FieldModel = "model"
 	// FieldTaskName holds the string denoting the task_name field in the database.
@@ -105,6 +107,7 @@ var Columns = []string{
 	FieldAPIKeyID,
 	FieldAccountID,
 	FieldProvider,
+	FieldCheckinBalanceAllowed,
 	FieldModel,
 	FieldTaskName,
 	FieldStatus,
@@ -157,6 +160,8 @@ var (
 	BatchIDValidator func(string) error
 	// ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
 	ProviderValidator func(string) error
+	// DefaultCheckinBalanceAllowed holds the default value on creation for the "checkin_balance_allowed" field.
+	DefaultCheckinBalanceAllowed bool
 	// ModelValidator is a validator for the "model" field. It is called by the builders before save.
 	ModelValidator func(string) error
 	// DefaultTaskName holds the default value on creation for the "task_name" field.
@@ -242,6 +247,11 @@ func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 // ByProvider orders the results by the provider field.
 func ByProvider(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProvider, opts...).ToFunc()
+}
+
+// ByCheckinBalanceAllowed orders the results by the checkin_balance_allowed field.
+func ByCheckinBalanceAllowed(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckinBalanceAllowed, opts...).ToFunc()
 }
 
 // ByModel orders the results by the model field.

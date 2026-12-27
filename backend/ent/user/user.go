@@ -31,6 +31,10 @@ const (
 	FieldBalance = "balance"
 	// FieldFrozenBalance holds the string denoting the frozen_balance field in the database.
 	FieldFrozenBalance = "frozen_balance"
+	// FieldCheckinBalance holds the string denoting the checkin_balance field in the database.
+	FieldCheckinBalance = "checkin_balance"
+	// FieldCheckinOverride holds the string denoting the checkin_override field in the database.
+	FieldCheckinOverride = "checkin_override"
 	// FieldConcurrency holds the string denoting the concurrency field in the database.
 	FieldConcurrency = "concurrency"
 	// FieldStatus holds the string denoting the status field in the database.
@@ -204,6 +208,8 @@ var Columns = []string{
 	FieldRole,
 	FieldBalance,
 	FieldFrozenBalance,
+	FieldCheckinBalance,
+	FieldCheckinOverride,
 	FieldConcurrency,
 	FieldStatus,
 	FieldUsername,
@@ -265,6 +271,12 @@ var (
 	DefaultBalance float64
 	// DefaultFrozenBalance holds the default value on creation for the "frozen_balance" field.
 	DefaultFrozenBalance float64
+	// DefaultCheckinBalance holds the default value on creation for the "checkin_balance" field.
+	DefaultCheckinBalance float64
+	// DefaultCheckinOverride holds the default value on creation for the "checkin_override" field.
+	DefaultCheckinOverride string
+	// CheckinOverrideValidator is a validator for the "checkin_override" field. It is called by the builders before save.
+	CheckinOverrideValidator func(string) error
 	// DefaultConcurrency holds the default value on creation for the "concurrency" field.
 	DefaultConcurrency int
 	// DefaultStatus holds the default value on creation for the "status" field.
@@ -343,6 +355,16 @@ func ByBalance(opts ...sql.OrderTermOption) OrderOption {
 // ByFrozenBalance orders the results by the frozen_balance field.
 func ByFrozenBalance(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFrozenBalance, opts...).ToFunc()
+}
+
+// ByCheckinBalance orders the results by the checkin_balance field.
+func ByCheckinBalance(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckinBalance, opts...).ToFunc()
+}
+
+// ByCheckinOverride orders the results by the checkin_override field.
+func ByCheckinOverride(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckinOverride, opts...).ToFunc()
 }
 
 // ByConcurrency orders the results by the concurrency field.

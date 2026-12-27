@@ -237,7 +237,12 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyBalanceLowNotifyThreshold,
 		SettingKeyBalanceLowNotifyRechargeURL,
 		SettingKeyCheckinEnabled,
+		SettingKeyCheckinRewardMode,
 		SettingKeyCheckinRewardAmount,
+		SettingKeyCheckinRewardMinAmount,
+		SettingKeyCheckinRewardMaxAmount,
+		SettingKeyCheckinRewardIncrementAmount,
+		SettingKeyCheckinRewardIncrementMaxAmount,
 		SettingKeyAccountQuotaNotifyEnabled,
 		SettingKeyChannelMonitorEnabled,
 		SettingKeyChannelMonitorMode,
@@ -369,7 +374,12 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		BalanceLowNotifyThreshold:           balanceLowNotifyThreshold,
 		BalanceLowNotifyRechargeURL:         settings[SettingKeyBalanceLowNotifyRechargeURL],
 		CheckinEnabled:                      settings[SettingKeyCheckinEnabled] == "true",
+		CheckinRewardMode:                   NormalizeCheckinRewardMode(settings[SettingKeyCheckinRewardMode]),
 		CheckinRewardAmount:                 parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardAmount]),
+		CheckinRewardMinAmount:              parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardMinAmount]),
+		CheckinRewardMaxAmount:              parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardMaxAmount]),
+		CheckinRewardIncrementAmount:        parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardIncrementAmount]),
+		CheckinRewardIncrementMaxAmount:     parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardIncrementMaxAmount]),
 
 		ChannelMonitorEnabled:                !isFalseSettingValue(settings[SettingKeyChannelMonitorEnabled]),
 		ChannelMonitorMode:                   normalizeChannelMonitorMode(settings[SettingKeyChannelMonitorMode]),
@@ -628,14 +638,19 @@ type PublicSettingsInjectionPayload struct {
 	PaymentBalanceDisabled              bool                     `json:"payment_balance_disabled"`
 	Version                             string                   `json:"version"`
 	// 服务器全局时区（IANA 名称与当前 UTC 偏移），高峰时段等服务端本地时间窗口的展示标注用
-	ServerTimezone              string  `json:"server_timezone"`
-	ServerUTCOffset             string  `json:"server_utc_offset"`
-	BalanceLowNotifyEnabled     bool    `json:"balance_low_notify_enabled"`
-	AccountQuotaNotifyEnabled   bool    `json:"account_quota_notify_enabled"`
-	BalanceLowNotifyThreshold   float64 `json:"balance_low_notify_threshold"`
-	BalanceLowNotifyRechargeURL string  `json:"balance_low_notify_recharge_url"`
-	CheckinEnabled              bool    `json:"checkin_enabled"`
-	CheckinRewardAmount         float64 `json:"checkin_reward_amount"`
+	ServerTimezone                  string  `json:"server_timezone"`
+	ServerUTCOffset                 string  `json:"server_utc_offset"`
+	BalanceLowNotifyEnabled         bool    `json:"balance_low_notify_enabled"`
+	AccountQuotaNotifyEnabled       bool    `json:"account_quota_notify_enabled"`
+	BalanceLowNotifyThreshold       float64 `json:"balance_low_notify_threshold"`
+	BalanceLowNotifyRechargeURL     string  `json:"balance_low_notify_recharge_url"`
+	CheckinEnabled                  bool    `json:"checkin_enabled"`
+	CheckinRewardMode               string  `json:"checkin_reward_mode"`
+	CheckinRewardAmount             float64 `json:"checkin_reward_amount"`
+	CheckinRewardMinAmount          float64 `json:"checkin_reward_min_amount"`
+	CheckinRewardMaxAmount          float64 `json:"checkin_reward_max_amount"`
+	CheckinRewardIncrementAmount    float64 `json:"checkin_reward_increment_amount"`
+	CheckinRewardIncrementMaxAmount float64 `json:"checkin_reward_increment_max_amount"`
 
 	// Feature flags — MUST match the opt-in/opt-out registry in
 	// frontend/src/utils/featureFlags.ts. Missing a field here is the bug
@@ -731,7 +746,12 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		BalanceLowNotifyThreshold:           settings.BalanceLowNotifyThreshold,
 		BalanceLowNotifyRechargeURL:         settings.BalanceLowNotifyRechargeURL,
 		CheckinEnabled:                      settings.CheckinEnabled,
+		CheckinRewardMode:                   settings.CheckinRewardMode,
 		CheckinRewardAmount:                 settings.CheckinRewardAmount,
+		CheckinRewardMinAmount:              settings.CheckinRewardMinAmount,
+		CheckinRewardMaxAmount:              settings.CheckinRewardMaxAmount,
+		CheckinRewardIncrementAmount:        settings.CheckinRewardIncrementAmount,
+		CheckinRewardIncrementMaxAmount:     settings.CheckinRewardIncrementMaxAmount,
 
 		ChannelMonitorEnabled:                settings.ChannelMonitorEnabled,
 		ChannelMonitorMode:                   settings.ChannelMonitorMode,

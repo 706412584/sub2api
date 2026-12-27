@@ -110,6 +110,11 @@ func IsExclusive(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldIsExclusive, v))
 }
 
+// CheckinBalanceMode applies equality check predicate on the "checkin_balance_mode" field. It's identical to CheckinBalanceModeEQ.
+func CheckinBalanceMode(v string) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldCheckinBalanceMode, v))
+}
+
 // Status applies equality check predicate on the "status" field. It's identical to StatusEQ.
 func Status(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldStatus, v))
@@ -883,6 +888,71 @@ func IsExclusiveEQ(v bool) predicate.Group {
 // IsExclusiveNEQ applies the NEQ predicate on the "is_exclusive" field.
 func IsExclusiveNEQ(v bool) predicate.Group {
 	return predicate.Group(sql.FieldNEQ(FieldIsExclusive, v))
+}
+
+// CheckinBalanceModeEQ applies the EQ predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeEQ(v string) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeNEQ applies the NEQ predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeNEQ(v string) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeIn applies the In predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeIn(vs ...string) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldCheckinBalanceMode, vs...))
+}
+
+// CheckinBalanceModeNotIn applies the NotIn predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeNotIn(vs ...string) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldCheckinBalanceMode, vs...))
+}
+
+// CheckinBalanceModeGT applies the GT predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeGT(v string) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeGTE applies the GTE predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeGTE(v string) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeLT applies the LT predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeLT(v string) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeLTE applies the LTE predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeLTE(v string) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeContains applies the Contains predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeContains(v string) predicate.Group {
+	return predicate.Group(sql.FieldContains(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeHasPrefix applies the HasPrefix predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeHasPrefix(v string) predicate.Group {
+	return predicate.Group(sql.FieldHasPrefix(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeHasSuffix applies the HasSuffix predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeHasSuffix(v string) predicate.Group {
+	return predicate.Group(sql.FieldHasSuffix(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeEqualFold applies the EqualFold predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeEqualFold(v string) predicate.Group {
+	return predicate.Group(sql.FieldEqualFold(FieldCheckinBalanceMode, v))
+}
+
+// CheckinBalanceModeContainsFold applies the ContainsFold predicate on the "checkin_balance_mode" field.
+func CheckinBalanceModeContainsFold(v string) predicate.Group {
+	return predicate.Group(sql.FieldContainsFold(FieldCheckinBalanceMode, v))
 }
 
 // StatusEQ applies the EQ predicate on the "status" field.

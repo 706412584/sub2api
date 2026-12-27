@@ -33,6 +33,9 @@
             <p class="text-xl font-bold text-gray-900 dark:text-white">
               ${{ user.balance?.toFixed(2) || '0.00' }}
             </p>
+            <p class="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
+              {{ t('checkin.checkinBalance') }}: ${{ (user.checkin_balance ?? 0).toFixed(2) }}
+            </p>
           </div>
         </div>
         <!-- Row 2: notes + total recharged -->
@@ -202,6 +205,7 @@ const totalPages = computed(() => Math.ceil(total.value / pageSize) || 1)
 const typeOptions = computed(() => [
   { value: '', label: t('admin.users.allTypes') },
   { value: 'balance', label: t('admin.users.typeBalance') },
+  { value: 'checkin_balance', label: t('checkin.balanceHistoryFilter') },
   { value: 'affiliate_balance', label: t('admin.users.typeAffiliateBalance') },
   { value: 'admin_balance', label: t('admin.users.typeAdminBalance') },
   { value: 'concurrency', label: t('admin.users.typeConcurrency') },
@@ -248,19 +252,25 @@ const isAdminType = (type: string) => type === 'admin_balance' || type === 'admi
 // Helper: check if balance type (includes admin_balance)
 const isBalanceType = (type: string) => type === 'balance' || type === 'admin_balance' || type === 'affiliate_balance'
 
+// Helper: check if check-in dedicated balance ledger type
+const isCheckinType = (type: string) => type.startsWith('checkin_')
+
+const isMonetaryType = (type: string) => isBalanceType(type) || isCheckinType(type)
+
 // Helper: check if subscription type
 const isSubscriptionType = (type: string) => type === 'subscription'
 
 // Icon name based on type
 const getIconName = (item: BalanceHistoryItem) => {
   if (isBalanceType(item.type)) return 'dollar'
+  if (isCheckinType(item.type)) return 'badge'
   if (isSubscriptionType(item.type)) return 'badge'
   return 'bolt' // concurrency
 }
 
 // Icon background color
 const getIconBg = (item: BalanceHistoryItem) => {
-  if (isBalanceType(item.type)) {
+  if (isMonetaryType(item.type)) {
     return item.value >= 0
       ? 'bg-emerald-100 dark:bg-emerald-900/30'
       : 'bg-red-100 dark:bg-red-900/30'
@@ -273,7 +283,7 @@ const getIconBg = (item: BalanceHistoryItem) => {
 
 // Icon text color
 const getIconColor = (item: BalanceHistoryItem) => {
-  if (isBalanceType(item.type)) {
+  if (isMonetaryType(item.type)) {
     return item.value >= 0
       ? 'text-emerald-600 dark:text-emerald-400'
       : 'text-red-600 dark:text-red-400'
@@ -286,7 +296,7 @@ const getIconColor = (item: BalanceHistoryItem) => {
 
 // Value text color
 const getValueColor = (item: BalanceHistoryItem) => {
-  if (isBalanceType(item.type)) {
+  if (isMonetaryType(item.type)) {
     return item.value >= 0
       ? 'text-emerald-600 dark:text-emerald-400'
       : 'text-red-600 dark:text-red-400'
@@ -312,14 +322,23 @@ const getItemTitle = (item: BalanceHistoryItem) => {
       return item.value >= 0 ? t('redeem.concurrencyAddedAdmin') : t('redeem.concurrencyReducedAdmin')
     case 'subscription':
       return t('redeem.subscriptionAssigned')
+    case 'checkin_grant':
+      return t('checkin.historyGrant')
+    case 'checkin_spend':
+      return t('checkin.historySpend')
+    case 'checkin_refund':
+      return t('checkin.historyRefund')
+    case 'checkin_admin_reset':
+      return t('checkin.historyAdminReset')
     default:
+      if (isCheckinType(item.type)) return t('checkin.balanceHistoryFilter')
       return t('common.unknown')
   }
 }
 
 // Format display value
 const formatValue = (item: BalanceHistoryItem) => {
-  if (isBalanceType(item.type)) {
+  if (isMonetaryType(item.type)) {
     const sign = item.value >= 0 ? '+' : ''
     return `${sign}$${item.value.toFixed(2)}`
   }

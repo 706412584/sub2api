@@ -217,16 +217,45 @@ func TestRefreshOpenAIWSTurnBillingAPIKey(t *testing.T) {
 		return k
 	}
 
-	t.Run("same group adopts the latest group and nothing else", func(t *testing.T) {
+	t.Run("same group adopts the latest group and user snapshot", func(t *testing.T) {
 		got := refreshOpenAIWSTurnBillingAPIKey(context.Background(), wsTurnAPIKeyLookupFunc(func(ctx context.Context, key string) (*service.APIKey, error) {
 			require.Equal(t, "sk-conn", key)
 			return latestWith(nil), nil
 		}), conn)
 		require.NotSame(t, conn, got)
 		require.InDelta(t, 0.3, got.Group.RateMultiplier, 1e-12)
-		require.Same(t, conn.User, got.User, "only the group snapshot is refreshed")
+		require.NotSame(t, conn.User, got.User, "user snapshot is refreshed per turn")
+		require.Equal(t, int64(9), got.User.ID)
+		require.Equal(t, 123.0, got.User.Balance)
 		require.Equal(t, conn.ID, got.ID)
 		require.InDelta(t, 3.0, conn.Group.RateMultiplier, 1e-12, "the connection snapshot is never mutated")
+	})
+
+	t.Run("same group refreshes checkin balance permission", func(t *testing.T) {
+		connAllowed := *conn
+		connAllowed.User = &service.User{ID: 9, CheckinBalanceAllowed: true}
+		got := refreshOpenAIWSTurnBillingAPIKey(context.Background(), wsTurnAPIKeyLookupFunc(func(ctx context.Context, key string) (*service.APIKey, error) {
+			return latestWith(func(k *service.APIKey) {
+				k.User = &service.User{ID: 9, CheckinBalanceAllowed: false}
+			}), nil
+		}), &connAllowed)
+		require.NotSame(t, &connAllowed, got)
+		require.NotSame(t, connAllowed.User, got.User)
+		require.False(t, got.User.CheckinBalanceAllowed)
+		require.True(t, connAllowed.User.CheckinBalanceAllowed, "connection snapshot must not be mutated")
+	})
+
+	t.Run("failed refresh fails closed for checkin balance", func(t *testing.T) {
+		connAllowed := *conn
+		connAllowed.User = &service.User{ID: 9, CheckinBalanceAllowed: true}
+		got := refreshOpenAIWSTurnBillingAPIKey(context.Background(), wsTurnAPIKeyLookupFunc(func(ctx context.Context, key string) (*service.APIKey, error) {
+			return nil, errors.New("boom")
+		}), &connAllowed)
+		require.NotSame(t, &connAllowed, got)
+		require.NotSame(t, connAllowed.User, got.User)
+		require.False(t, got.User.CheckinBalanceAllowed)
+		require.Same(t, connAllowed.Group, got.Group, "billing group stays on the connection snapshot")
+		require.True(t, connAllowed.User.CheckinBalanceAllowed, "connection snapshot must not be mutated")
 	})
 
 	keep := map[string]wsTurnAPIKeyLookupFunc{

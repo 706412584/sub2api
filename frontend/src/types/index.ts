@@ -112,6 +112,13 @@ export interface AdminUser extends User {
   restrict_public_groups?: boolean
   // 当前并发数（仅管理员列表接口返回）
   current_concurrency?: number
+  // 签到专属余额与资格信息（管理端只读计算字段）
+  checkin_balance?: number
+  checkin_override?: 'inherit' | 'allow' | 'deny'
+  checkin_eligible?: boolean
+  checkin_eligibility_source?: string
+  paid_recharge_total?: number
+  effective_consumption_total?: number
 }
 
 export interface LoginRequest {
@@ -287,12 +294,14 @@ export interface PublicSettings {
   service_quota_enabled: boolean
   affiliate_enabled: boolean
   allow_user_view_error_requests?: boolean
-  /** Daily check-in feature switch and fixed balance reward. */
+  /** Daily check-in feature switch and balance reward configuration. */
   checkin_enabled?: boolean
   checkin_reward_amount?: number
-  checkin_reward_mode?: 'fixed' | 'random'
+  checkin_reward_mode?: 'fixed' | 'random' | 'increment'
   checkin_reward_min_amount?: number
   checkin_reward_max_amount?: number
+  checkin_reward_increment_amount?: number
+  checkin_reward_increment_max_amount?: number
   /** True when the deployment configures MCP_PUBLIC_URL; MCP is disabled otherwise. */
   mcp_enabled?: boolean
 }
@@ -595,6 +604,7 @@ export interface Group {
   reasoning_effort_mappings?: ReasoningEffortMapping[]
   prompt_policy?: GroupPromptPolicy
   is_exclusive: boolean
+  checkin_balance_mode?: CheckinBalanceMode
   status: 'active' | 'inactive'
   subscription_type: SubscriptionType
   daily_limit_usd: number | null
@@ -656,6 +666,7 @@ export interface Group {
 
 
 export type GrokMessagesProtocol = 'chat_completions' | 'responses'
+export type CheckinBalanceMode = 'off' | 'whitelist' | 'all'
 
 export type GroupPromptPolicyEndpoint = 'chat_completions' | 'messages' | 'responses'
 export type GroupPromptPolicyTarget = 'system' | 'instructions' | 'message_text'
@@ -717,6 +728,8 @@ export interface AdminGroup extends Group {
 
   // 分组排序
   sort_order: number
+  // 签到余额分组用户白名单
+  checkin_balance_whitelist_user_ids?: number[]
 }
 
 export interface ModelAllowlist {
@@ -858,6 +871,8 @@ export interface CreateGroupRequest {
   platform?: GroupPlatform
   rate_multiplier?: number
   is_exclusive?: boolean
+  checkin_balance_mode?: CheckinBalanceMode
+  checkin_balance_whitelist_user_ids?: number[]
   subscription_type?: SubscriptionType
   daily_limit_usd?: number | null
   weekly_limit_usd?: number | null
@@ -932,6 +947,8 @@ export interface UpdateGroupRequest {
   platform?: GroupPlatform
   rate_multiplier?: number
   is_exclusive?: boolean
+  checkin_balance_mode?: CheckinBalanceMode
+  checkin_balance_whitelist_user_ids?: number[]
   status?: 'active' | 'inactive'
   subscription_type?: SubscriptionType
   daily_limit_usd?: number | null

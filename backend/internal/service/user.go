@@ -7,22 +7,36 @@ import (
 )
 
 type User struct {
-	ID             int64
-	Email          string
-	Username       string
-	Notes          string
-	AvatarURL      string
-	AvatarSource   string
-	AvatarMIME     string
-	AvatarByteSize int
-	AvatarSHA256   string
-	PasswordHash   string
-	Role           string
-	Balance        float64
-	FrozenBalance  float64
-	Concurrency    int
-	Status         string
-	AllowedGroups  []int64
+	ID              int64
+	Email           string
+	Username        string
+	Notes           string
+	AvatarURL       string
+	AvatarSource    string
+	AvatarMIME      string
+	AvatarByteSize  int
+	AvatarSHA256    string
+	PasswordHash    string
+	Role            string
+	Balance         float64
+	FrozenBalance   float64
+	CheckinBalance  float64
+	CheckinOverride string
+	Concurrency     int
+	Status          string
+	AllowedGroups   []int64
+
+	// Admin-only computed check-in eligibility fields (not persisted).
+	CheckinEligible           bool
+	CheckinEligibilitySource  string
+	PaidRechargeTotal         float64
+	EffectiveConsumptionTotal float64
+
+	// CheckinBalanceAllowed is a non-persistent, per-API-key-group snapshot flag:
+	// true when the request's group allows spending this user's check-in balance.
+	// Check-in eligibility only gates claiming; existing check-in balance stays
+	// spendable wherever the group mode/whitelist permits it.
+	CheckinBalanceAllowed bool
 	// RestrictPublicGroups narrows the public groups this user may bind to the
 	// ones listed in AllowedGroups. False keeps the default, where every public
 	// group is bindable.

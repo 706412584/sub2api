@@ -77,9 +77,10 @@ type BatchImageReferenceInput struct {
 }
 
 type BatchImageOwner struct {
-	UserID   int64
-	APIKeyID int64
-	GroupID  *int64
+	UserID                int64
+	APIKeyID              int64
+	GroupID               *int64
+	CheckinBalanceAllowed bool
 }
 
 type BatchImagePublicService struct {
@@ -92,6 +93,7 @@ type BatchImagePublicService struct {
 	Pricing           BatchImagePricingResolver
 	BillingRepo       UsageBillingRepository
 	AuthCache         APIKeyAuthCacheInvalidator
+	BillingCache      *BillingCacheService
 	Config            *config.Config
 }
 
@@ -183,7 +185,7 @@ type BatchImageItemsQuery struct {
 	Cursor string
 }
 
-func NewBatchImagePublicService(repo BatchImageRepository, accountRepo AccountRepository, groupRepo GroupRepository, userGroupRateRepo UserGroupRateRepository, queue BatchImageQueue, pricing *BatchImageModelPricingResolver, billingRepo UsageBillingRepository, authCache APIKeyAuthCacheInvalidator, cfg *config.Config) *BatchImagePublicService {
+func NewBatchImagePublicService(repo BatchImageRepository, accountRepo AccountRepository, groupRepo GroupRepository, userGroupRateRepo UserGroupRateRepository, queue BatchImageQueue, pricing *BatchImageModelPricingResolver, billingRepo UsageBillingRepository, authCache APIKeyAuthCacheInvalidator, billingCache *BillingCacheService, cfg *config.Config) *BatchImagePublicService {
 	return &BatchImagePublicService{
 		Repo:              repo,
 		AccountRepo:       accountRepo,
@@ -194,6 +196,7 @@ func NewBatchImagePublicService(repo BatchImageRepository, accountRepo AccountRe
 		Pricing:           pricing,
 		BillingRepo:       billingRepo,
 		AuthCache:         authCache,
+		BillingCache:      billingCache,
 		Config:            cfg,
 	}
 }
@@ -267,6 +270,7 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		APIKeyID:                &apiKeyID,
 		AccountID:               &accountID,
 		Provider:                provider.Name(),
+		CheckinBalanceAllowed:   owner.CheckinBalanceAllowed,
 		Model:                   normalized.Model,
 		TaskName:                normalized.TaskName,
 		ParentBatchID:           parentBatchID,
@@ -1102,6 +1106,9 @@ func (s *BatchImagePublicService) enabled() bool {
 func (s *BatchImagePublicService) invalidateAuthCache(ctx context.Context, userID int64) {
 	if s != nil && s.AuthCache != nil && userID > 0 {
 		s.AuthCache.InvalidateAuthCacheByUserID(ctx, userID)
+	}
+	if s != nil {
+		invalidateBatchImageBillingCache(ctx, s.BillingCache, userID)
 	}
 }
 

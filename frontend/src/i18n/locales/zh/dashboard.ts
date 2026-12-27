@@ -57,6 +57,8 @@ export default {
     checkDetailedLogs: '查看详细的使用日志',
     dailyCheckin: '每日签到',
     dailyCheckinReward: '签到领取 {amount} 余额',
+    dailyCheckinRewardRange: '签到随机领取 {min} - {max} 余额',
+    dailyCheckinRewardIncrement: '签到领取 {amount} 起，连续签到递增',
     redeemCode: '兑换码',
     addBalanceWithCode: '使用兑换码充值'
   },

@@ -201,6 +201,20 @@ func (_u *GroupUpdate) SetNillableIsExclusive(v *bool) *GroupUpdate {
 	return _u
 }
 
+// SetCheckinBalanceMode sets the "checkin_balance_mode" field.
+func (_u *GroupUpdate) SetCheckinBalanceMode(v string) *GroupUpdate {
+	_u.mutation.SetCheckinBalanceMode(v)
+	return _u
+}
+
+// SetNillableCheckinBalanceMode sets the "checkin_balance_mode" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableCheckinBalanceMode(v *string) *GroupUpdate {
+	if v != nil {
+		_u.SetCheckinBalanceMode(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *GroupUpdate) SetStatus(v string) *GroupUpdate {
 	_u.mutation.SetStatus(v)
@@ -1670,6 +1684,11 @@ func (_u *GroupUpdate) check() error {
 			return &ValidationError{Name: "peak_end", err: fmt.Errorf(`ent: validator failed for field "Group.peak_end": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.CheckinBalanceMode(); ok {
+		if err := group.CheckinBalanceModeValidator(v); err != nil {
+			return &ValidationError{Name: "checkin_balance_mode", err: fmt.Errorf(`ent: validator failed for field "Group.checkin_balance_mode": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := group.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Group.status": %w`, err)}
@@ -1789,6 +1808,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CheckinBalanceMode(); ok {
+		_spec.SetField(group.FieldCheckinBalanceMode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(group.FieldStatus, field.TypeString, value)
@@ -2621,6 +2643,20 @@ func (_u *GroupUpdateOne) SetIsExclusive(v bool) *GroupUpdateOne {
 func (_u *GroupUpdateOne) SetNillableIsExclusive(v *bool) *GroupUpdateOne {
 	if v != nil {
 		_u.SetIsExclusive(*v)
+	}
+	return _u
+}
+
+// SetCheckinBalanceMode sets the "checkin_balance_mode" field.
+func (_u *GroupUpdateOne) SetCheckinBalanceMode(v string) *GroupUpdateOne {
+	_u.mutation.SetCheckinBalanceMode(v)
+	return _u
+}
+
+// SetNillableCheckinBalanceMode sets the "checkin_balance_mode" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableCheckinBalanceMode(v *string) *GroupUpdateOne {
+	if v != nil {
+		_u.SetCheckinBalanceMode(*v)
 	}
 	return _u
 }
@@ -4107,6 +4143,11 @@ func (_u *GroupUpdateOne) check() error {
 			return &ValidationError{Name: "peak_end", err: fmt.Errorf(`ent: validator failed for field "Group.peak_end": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.CheckinBalanceMode(); ok {
+		if err := group.CheckinBalanceModeValidator(v); err != nil {
+			return &ValidationError{Name: "checkin_balance_mode", err: fmt.Errorf(`ent: validator failed for field "Group.checkin_balance_mode": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := group.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Group.status": %w`, err)}
@@ -4243,6 +4284,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CheckinBalanceMode(); ok {
+		_spec.SetField(group.FieldCheckinBalanceMode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(group.FieldStatus, field.TypeString, value)

@@ -52,6 +52,14 @@ func (User) Fields() []ent.Field {
 		field.Float("frozen_balance").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}).
 			Default(0),
+		field.Float("checkin_balance").
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}).
+			Default(0).
+			Comment("Dedicated daily check-in balance (USD), non-withdrawable"),
+		field.String("checkin_override").
+			MaxLen(16).
+			Default("inherit").
+			Comment("Check-in eligibility override: inherit / allow / deny"),
 		field.Int("concurrency").
 			Default(5),
 		field.String("status").

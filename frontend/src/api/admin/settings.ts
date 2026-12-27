@@ -422,6 +422,22 @@ export function deriveWeChatConnectStoredMode(
   return normalizeWeChatConnectMode(legacyMode);
 }
 
+export type CheckinEligibilityMode = 'all' | 'rules';
+export type CheckinRewardMode = 'fixed' | 'random' | 'increment';
+export type CheckinConditionType = 'account_age_hours' | 'paid_recharge_amount' | 'effective_consumption_usd';
+
+export interface CheckinEligibilityRuleCondition {
+  type: CheckinConditionType;
+  value: number;
+}
+
+export interface CheckinEligibilityRuleGroup {
+  id: string;
+  name?: string;
+  enabled: boolean;
+  conditions: CheckinEligibilityRuleCondition[];
+}
+
 /**
  * System settings interface
  */
@@ -687,7 +703,14 @@ export interface SystemSettings {
 
   // Daily check-in
   checkin_enabled: boolean;
+  checkin_reward_mode: CheckinRewardMode;
   checkin_reward_amount: number;
+  checkin_reward_min_amount: number;
+  checkin_reward_max_amount: number;
+  checkin_reward_increment_amount: number;
+  checkin_reward_increment_max_amount: number;
+  checkin_eligibility_mode: CheckinEligibilityMode;
+  checkin_eligibility_rules: CheckinEligibilityRuleGroup[];
 
   // Cyber session block
   cyber_policy_user_allowlist: string;
@@ -1015,7 +1038,14 @@ export interface UpdateSettingsRequest {
   payment_enabled?: boolean;
   risk_control_enabled?: boolean;
   checkin_enabled?: boolean;
+  checkin_reward_mode?: CheckinRewardMode;
   checkin_reward_amount?: number;
+  checkin_reward_min_amount?: number;
+  checkin_reward_max_amount?: number;
+  checkin_reward_increment_amount?: number;
+  checkin_reward_increment_max_amount?: number;
+  checkin_eligibility_mode?: CheckinEligibilityMode;
+  checkin_eligibility_rules?: CheckinEligibilityRuleGroup[];
 
   // Cyber session block
   cyber_policy_user_allowlist?: string;

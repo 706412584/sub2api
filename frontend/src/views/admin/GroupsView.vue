@@ -686,6 +686,17 @@
           </div>
         </div>
 
+        <!-- Check-in Balance Group Configuration -->
+        <div
+          v-if="createForm.subscription_type !== 'subscription'"
+          class="mt-4 border-t pt-4"
+        >
+          <GroupCheckinBalanceFields
+            v-model:mode="createForm.checkin_balance_mode"
+            v-model:user-ids="createForm.checkin_balance_whitelist_user_ids"
+          />
+        </div>
+
         <!-- Subscription Configuration -->
         <div class="mt-4 border-t pt-4">
           <div>
@@ -2327,6 +2338,17 @@
         <div>
           <label class="input-label">{{ t("admin.groups.form.status") }}</label>
           <Select v-model="editForm.status" :options="editStatusOptions" />
+        </div>
+
+        <!-- Check-in Balance Group Configuration -->
+        <div
+          v-if="editForm.subscription_type !== 'subscription'"
+          class="border-t pt-4"
+        >
+          <GroupCheckinBalanceFields
+            v-model:mode="editForm.checkin_balance_mode"
+            v-model:user-ids="editForm.checkin_balance_whitelist_user_ids"
+          />
         </div>
 
         <!-- Subscription Configuration -->
@@ -4296,6 +4318,7 @@ import { useOnboardingStore } from "@/stores/onboarding";
 import { adminAPI } from "@/api/admin";
 import type {
   AdminGroup,
+  CheckinBalanceMode,
   CodexModelsManifestConfig,
   CompositeModelRoute,
   CompositeModelRouteInput,
@@ -4326,6 +4349,7 @@ import PlatformIcon from "@/components/common/PlatformIcon.vue";
 import { platformLabel } from "@/utils/platformColors";
 import Icon from "@/components/icons/Icon.vue";
 import GroupI18nField from "@/components/admin/group/GroupI18nField.vue";
+import GroupCheckinBalanceFields from "@/components/admin/group/GroupCheckinBalanceFields.vue";
 import GroupRateMultipliersModal from "@/components/admin/group/GroupRateMultipliersModal.vue";
 import GroupRPMOverridesModal from "@/components/admin/group/GroupRPMOverridesModal.vue";
 import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
@@ -4997,6 +5021,8 @@ const createForm = reactive({
   platform: "anthropic" as GroupPlatform,
   rate_multiplier: 1.0,
   is_exclusive: false,
+  checkin_balance_mode: "off" as CheckinBalanceMode,
+  checkin_balance_whitelist_user_ids: [] as number[],
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
   weekly_limit_usd: null as number | null,
@@ -5373,6 +5399,8 @@ const editForm = reactive({
   platform: "anthropic" as GroupPlatform,
   rate_multiplier: 1.0,
   is_exclusive: false,
+  checkin_balance_mode: "off" as CheckinBalanceMode,
+  checkin_balance_whitelist_user_ids: [] as number[],
   status: "active" as "active" | "inactive",
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
@@ -5867,6 +5895,8 @@ const closeCreateModal = () => {
   createForm.platform = "anthropic";
   createForm.rate_multiplier = 1.0;
   createForm.is_exclusive = false;
+  createForm.checkin_balance_mode = "off";
+  createForm.checkin_balance_whitelist_user_ids = [];
   createForm.subscription_type = "standard";
   createForm.daily_limit_usd = null;
   createForm.weekly_limit_usd = null;
@@ -6185,6 +6215,10 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.platform = group.platform;
   editForm.rate_multiplier = group.rate_multiplier;
   editForm.is_exclusive = group.is_exclusive;
+  editForm.checkin_balance_mode = group.checkin_balance_mode ?? "off";
+  editForm.checkin_balance_whitelist_user_ids = [
+    ...(group.checkin_balance_whitelist_user_ids ?? []),
+  ];
   editForm.status = group.status;
   editForm.subscription_type = group.subscription_type || "standard";
   editForm.daily_limit_usd = group.daily_limit_usd;

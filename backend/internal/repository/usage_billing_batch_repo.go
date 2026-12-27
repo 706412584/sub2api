@@ -340,37 +340,24 @@ func applyUsageBillingBatchSubscriptions(ctx context.Context, tx *sql.Tx, cmds [
 }
 
 func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64, cmds []*service.UsageBillingCommand, applied []bool, outcomes []service.UsageBillingBatchOutcome) error {
-	groups, _ := groupUsageBillingAmounts(cmds, applied, func(cmd *service.UsageBillingCommand) (int64, float64, bool) {
-		return userID, cmd.BalanceCost, true
-	})
-	group := groups[userID]
-	if group == nil {
-		return nil
-	}
-
-	var newBalance decimal.Decimal
-	err := tx.QueryRowContext(ctx, `
-		UPDATE users
-		SET balance = balance - $1,
-			updated_at = NOW()
-		WHERE id = $2 AND deleted_at IS NULL
-		RETURNING balance
-	`, group.sum, userID).Scan(&newBalance)
-	if errors.Is(err, sql.ErrNoRows) {
-		return service.ErrUserNotFound
-	}
-	if err != nil {
-		return err
-	}
-
-	running := newBalance.Add(group.sum)
-	for _, i := range group.indexes {
-		cost := usageBillingAmount(cmds[i].BalanceCost)
-		sufficient := running.GreaterThanOrEqual(cost)
-		running = running.Sub(cost)
-		balance := running.InexactFloat64()
-		outcomes[i].Result.NewBalance = &balance
+	// Apply balance deductions in command order so check-in-balance eligibility and
+	// allocation produce the same outcome as sequential Apply calls.
+	for i, cmd := range cmds {
+		if !applied[i] || cmd == nil || !(cmd.BalanceCost > 0) {
+			continue
+		}
+		newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(
+			ctx, tx, userID, cmd.BalanceCost, cmd.AllowCheckinBalance, cmd.RequestID,
+		)
+		if err != nil {
+			return err
+		}
+		outcomes[i].Result.NewBalance = &newBalance
 		outcomes[i].Result.BalanceOverdrafted = !sufficient
+		outcomes[i].Result.CheckinBalanceUsed = checkinUsed
+		if cmd.AllowCheckinBalance {
+			outcomes[i].Result.NewCheckinBalance = &newCheckinBalance
+		}
 	}
 	return nil
 }

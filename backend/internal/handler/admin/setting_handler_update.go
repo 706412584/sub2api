@@ -297,14 +297,21 @@ type UpdateSettingsRequest struct {
 	OpenAIAdvancedSchedulerWeightSessionSticky         *string  `json:"openai_advanced_scheduler_weight_session_sticky"`
 
 	// 余额不足提醒
-	BalanceLowNotifyEnabled         *bool                   `json:"balance_low_notify_enabled"`
-	BalanceLowNotifyThreshold       *float64                `json:"balance_low_notify_threshold"`
-	BalanceLowNotifyRechargeURL     *string                 `json:"balance_low_notify_recharge_url"`
-	CheckinEnabled                  *bool                   `json:"checkin_enabled"`
-	CheckinRewardAmount             *float64                `json:"checkin_reward_amount"`
-	SubscriptionExpiryNotifyEnabled *bool                   `json:"subscription_expiry_notify_enabled"`
-	AccountQuotaNotifyEnabled       *bool                   `json:"account_quota_notify_enabled"`
-	AccountQuotaNotifyEmails        *[]dto.NotifyEmailEntry `json:"account_quota_notify_emails"`
+	BalanceLowNotifyEnabled         *bool                                  `json:"balance_low_notify_enabled"`
+	BalanceLowNotifyThreshold       *float64                               `json:"balance_low_notify_threshold"`
+	BalanceLowNotifyRechargeURL     *string                                `json:"balance_low_notify_recharge_url"`
+	CheckinEnabled                  *bool                                  `json:"checkin_enabled"`
+	CheckinRewardMode               *string                                `json:"checkin_reward_mode"`
+	CheckinRewardAmount             *float64                               `json:"checkin_reward_amount"`
+	CheckinRewardMinAmount          *float64                               `json:"checkin_reward_min_amount"`
+	CheckinRewardMaxAmount          *float64                               `json:"checkin_reward_max_amount"`
+	CheckinRewardIncrementAmount    *float64                               `json:"checkin_reward_increment_amount"`
+	CheckinRewardIncrementMaxAmount *float64                               `json:"checkin_reward_increment_max_amount"`
+	CheckinEligibilityMode          *string                                `json:"checkin_eligibility_mode"`
+	CheckinEligibilityRules         *[]service.CheckinEligibilityRuleGroup `json:"checkin_eligibility_rules"`
+	SubscriptionExpiryNotifyEnabled *bool                                  `json:"subscription_expiry_notify_enabled"`
+	AccountQuotaNotifyEnabled       *bool                                  `json:"account_quota_notify_enabled"`
+	AccountQuotaNotifyEmails        *[]dto.NotifyEmailEntry                `json:"account_quota_notify_emails"`
 
 	// Payment configuration (integrated into settings, full replace)
 	PaymentEnabled                   *bool    `json:"payment_enabled"`
@@ -1925,6 +1932,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.CheckinEnabled
 		}(),
+		CheckinRewardMode: func() string {
+			if req.CheckinRewardMode != nil {
+				return *req.CheckinRewardMode
+			}
+			return previousSettings.CheckinRewardMode
+		}(),
 		CheckinRewardAmount: func() float64 {
 			if req.CheckinRewardAmount != nil {
 				if *req.CheckinRewardAmount < 0 {
@@ -1933,6 +1946,54 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 				return *req.CheckinRewardAmount
 			}
 			return previousSettings.CheckinRewardAmount
+		}(),
+		CheckinRewardMinAmount: func() float64 {
+			if req.CheckinRewardMinAmount != nil {
+				if *req.CheckinRewardMinAmount < 0 {
+					return 0
+				}
+				return *req.CheckinRewardMinAmount
+			}
+			return previousSettings.CheckinRewardMinAmount
+		}(),
+		CheckinRewardMaxAmount: func() float64 {
+			if req.CheckinRewardMaxAmount != nil {
+				if *req.CheckinRewardMaxAmount < 0 {
+					return 0
+				}
+				return *req.CheckinRewardMaxAmount
+			}
+			return previousSettings.CheckinRewardMaxAmount
+		}(),
+		CheckinRewardIncrementAmount: func() float64 {
+			if req.CheckinRewardIncrementAmount != nil {
+				if *req.CheckinRewardIncrementAmount < 0 {
+					return 0
+				}
+				return *req.CheckinRewardIncrementAmount
+			}
+			return previousSettings.CheckinRewardIncrementAmount
+		}(),
+		CheckinRewardIncrementMaxAmount: func() float64 {
+			if req.CheckinRewardIncrementMaxAmount != nil {
+				if *req.CheckinRewardIncrementMaxAmount < 0 {
+					return 0
+				}
+				return *req.CheckinRewardIncrementMaxAmount
+			}
+			return previousSettings.CheckinRewardIncrementMaxAmount
+		}(),
+		CheckinEligibilityMode: func() string {
+			if req.CheckinEligibilityMode != nil {
+				return *req.CheckinEligibilityMode
+			}
+			return previousSettings.CheckinEligibilityMode
+		}(),
+		CheckinEligibilityRules: func() []service.CheckinEligibilityRuleGroup {
+			if req.CheckinEligibilityRules != nil {
+				return *req.CheckinEligibilityRules
+			}
+			return previousSettings.CheckinEligibilityRules
 		}(),
 		SubscriptionExpiryNotifyEnabled: func() bool {
 			if req.SubscriptionExpiryNotifyEnabled != nil {
@@ -2436,7 +2497,14 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		BalanceLowNotifyThreshold:                              updatedSettings.BalanceLowNotifyThreshold,
 		BalanceLowNotifyRechargeURL:                            updatedSettings.BalanceLowNotifyRechargeURL,
 		CheckinEnabled:                                         updatedSettings.CheckinEnabled,
+		CheckinRewardMode:                                      updatedSettings.CheckinRewardMode,
 		CheckinRewardAmount:                                    updatedSettings.CheckinRewardAmount,
+		CheckinRewardMinAmount:                                 updatedSettings.CheckinRewardMinAmount,
+		CheckinRewardMaxAmount:                                 updatedSettings.CheckinRewardMaxAmount,
+		CheckinRewardIncrementAmount:                           updatedSettings.CheckinRewardIncrementAmount,
+		CheckinRewardIncrementMaxAmount:                        updatedSettings.CheckinRewardIncrementMaxAmount,
+		CheckinEligibilityMode:                                 updatedSettings.CheckinEligibilityMode,
+		CheckinEligibilityRules:                                updatedSettings.CheckinEligibilityRules,
 		SubscriptionExpiryNotifyEnabled:                        updatedSettings.SubscriptionExpiryNotifyEnabled,
 		AccountQuotaNotifyEnabled:                              updatedSettings.AccountQuotaNotifyEnabled,
 		AccountQuotaNotifyEmails:                               dto.NotifyEmailEntriesFromService(updatedSettings.AccountQuotaNotifyEmails),

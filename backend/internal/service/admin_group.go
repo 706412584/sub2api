@@ -47,6 +47,9 @@ func (s *adminServiceImpl) ListGroups(ctx context.Context, page, pageSize int, p
 	if err != nil {
 		return nil, 0, err
 	}
+	if s.cfg == nil || s.cfg.RunMode != config.RunModeSimple {
+		s.loadGroupCheckinWhitelists(ctx, groups)
+	}
 	return groups, result.Total, nil
 }
 
@@ -73,7 +76,9 @@ func (s *adminServiceImpl) GetGroup(ctx context.Context, id int64) (*Group, erro
 	if err := s.validateSimpleModeGroupAccess(group); err != nil {
 		return nil, err
 	}
-	return group, nil
+	loaded := []Group{*group}
+	s.loadGroupCheckinWhitelists(ctx, loaded)
+	return &loaded[0], nil
 }
 
 func (s *adminServiceImpl) validateSimpleModeGroupAccess(group *Group) error {
@@ -458,6 +463,13 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	if subscriptionType == "" {
 		subscriptionType = SubscriptionTypeStandard
 	}
+	checkinBalanceMode, err := ValidateCheckinBalanceMode(input.CheckinBalanceMode)
+	if err != nil {
+		return nil, infraerrors.BadRequest("INVALID_CHECKIN_BALANCE_MODE", err.Error())
+	}
+	if subscriptionType != SubscriptionTypeStandard {
+		checkinBalanceMode = CheckinBalanceModeOff
+	}
 
 	// 限额字段：nil/负数 表示"无限制"，0 表示"不允许用量"，正数表示具体限额
 	dailyLimit := normalizeLimit(input.DailyLimitUSD)
@@ -616,6 +628,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		Platform:                        platform,
 		RateMultiplier:                  input.RateMultiplier,
 		IsExclusive:                     input.IsExclusive,
+		CheckinBalanceMode:              checkinBalanceMode,
 		Status:                          StatusActive,
 		SubscriptionType:                subscriptionType,
 		DailyLimitUSD:                   dailyLimit,
@@ -688,8 +701,26 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		group.AllowLive = false
 	}
 	sanitizeGroupReasoningEffortPolicy(group)
+	if len(input.CheckinBalanceWhitelistUserIDs) > 0 {
+		if err := s.validateCheckinBalanceWhitelist(ctx, input.CheckinBalanceWhitelistUserIDs); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.groupRepo.Create(ctx, group); err != nil {
 		return nil, err
+	}
+	if len(input.CheckinBalanceWhitelistUserIDs) > 0 {
+		if err := s.replaceCheckinBalanceWhitelist(ctx, group.ID, input.CheckinBalanceWhitelistUserIDs); err != nil {
+			if delErr := s.groupRepo.Delete(ctx, group.ID); delErr != nil {
+				logger.LegacyPrintf("service.admin", "failed to compensate group after checkin whitelist error: group_id=%d err=%v", group.ID, delErr)
+			}
+			return nil, err
+		}
+	}
+	if _, ok := s.checkinWhitelistRepo(); ok {
+		loaded := []Group{*group}
+		s.loadGroupCheckinWhitelists(ctx, loaded)
+		group.CheckinBalanceWhitelistUserIDs = loaded[0].CheckinBalanceWhitelistUserIDs
 	}
 
 	// require_oauth_only: 过滤掉 apikey 类型账号
@@ -869,6 +900,16 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	// 订阅相关字段
 	if input.SubscriptionType != "" {
 		group.SubscriptionType = input.SubscriptionType
+	}
+	if input.CheckinBalanceMode != nil {
+		mode, modeErr := ValidateCheckinBalanceMode(*input.CheckinBalanceMode)
+		if modeErr != nil {
+			return nil, infraerrors.BadRequest("INVALID_CHECKIN_BALANCE_MODE", modeErr.Error())
+		}
+		group.CheckinBalanceMode = mode
+	}
+	if group.SubscriptionType != SubscriptionTypeStandard {
+		group.CheckinBalanceMode = CheckinBalanceModeOff
 	}
 	// 限额字段：nil 表示不修改，负数表示"无限制"，0 表示"不允许用量"，正数表示具体限额。
 	if input.DailyLimitUSD != nil {
@@ -1164,12 +1205,34 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 		}
 	}
 
+	if group.SubscriptionType != SubscriptionTypeStandard {
+		group.CheckinBalanceMode = CheckinBalanceModeOff
+	}
+	if input.CheckinBalanceWhitelistUserIDs != nil {
+		if err := s.validateCheckinBalanceWhitelist(ctx, *input.CheckinBalanceWhitelistUserIDs); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.groupRepo.Update(ctx, group); err != nil {
 		return nil, err
+	}
+	var whitelistErr error
+	if input.CheckinBalanceWhitelistUserIDs != nil {
+		whitelistErr = s.replaceCheckinBalanceWhitelist(ctx, id, *input.CheckinBalanceWhitelistUserIDs)
+	}
+	if whitelistErr == nil {
+		if _, ok := s.checkinWhitelistRepo(); ok {
+			loaded := []Group{*group}
+			s.loadGroupCheckinWhitelists(ctx, loaded)
+			group.CheckinBalanceWhitelistUserIDs = loaded[0].CheckinBalanceWhitelistUserIDs
+		}
 	}
 
 	if s.authCacheInvalidator != nil {
 		s.authCacheInvalidator.InvalidateAuthCacheByGroupID(ctx, id)
+	}
+	if whitelistErr != nil {
+		return nil, whitelistErr
 	}
 
 	// 平台变了就失效渠道缓存：该缓存持有 groupID → platform，而渠道定价 / 模型映射 /

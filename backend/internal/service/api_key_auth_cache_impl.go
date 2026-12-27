@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 29 // v29：合并上游 ultrafast 与本地 Grok/计费快照字段
+const apiKeyAuthSnapshotVersion = 30 // v30：签到余额分组权限字段
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -335,6 +335,23 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 	if apiKey == nil || apiKey.User == nil {
 		return nil
 	}
+	checkinBalanceAllowed := false
+	if apiKey.Group != nil {
+		switch NormalizeCheckinBalanceMode(apiKey.Group.CheckinBalanceMode) {
+		case CheckinBalanceModeAll:
+			checkinBalanceAllowed = true
+		case CheckinBalanceModeWhitelist:
+			if whitelistRepo, ok := s.groupRepo.(GroupCheckinBalanceWhitelistRepository); ok && whitelistRepo != nil && apiKey.Group.ID > 0 {
+				allowed, err := whitelistRepo.IsCheckinBalanceWhitelisted(ctx, apiKey.Group.ID, apiKey.UserID)
+				if err != nil {
+					slog.Warn("checkin balance whitelist lookup failed; denying snapshot",
+						"user_id", apiKey.UserID, "group_id", apiKey.Group.ID, "error", err)
+				} else {
+					checkinBalanceAllowed = allowed
+				}
+			}
+		}
+	}
 	snapshot := &APIKeyAuthSnapshot{
 		Version:     apiKeyAuthSnapshotVersion,
 		APIKeyID:    apiKey.ID,
@@ -366,6 +383,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			BalanceNotifyExtraEmails:   apiKey.User.BalanceNotifyExtraEmails,
 			TotalRecharged:             apiKey.User.TotalRecharged,
 			RPMLimit:                   apiKey.User.RPMLimit,
+			CheckinBalanceAllowed:      checkinBalanceAllowed,
 		},
 	}
 
@@ -384,6 +402,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			Name:                            apiKey.Group.Name,
 			Platform:                        apiKey.Group.Platform,
 			IsExclusive:                     apiKey.Group.IsExclusive,
+			CheckinBalanceMode:              NormalizeCheckinBalanceMode(apiKey.Group.CheckinBalanceMode),
 			Status:                          apiKey.Group.Status,
 			SubscriptionType:                apiKey.Group.SubscriptionType,
 			RateMultiplier:                  apiKey.Group.RateMultiplier,
@@ -486,6 +505,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			RPMLimit:                    snapshot.User.RPMLimit,
 			UserGroupRPMOverride:        snapshot.User.UserGroupRPMOverride,
 			UserGroupRPMOverrideGroupID: snapshot.User.UserGroupRPMOverrideGroupID,
+			CheckinBalanceAllowed:       snapshot.User.CheckinBalanceAllowed,
 		},
 	}
 	if snapshot.Group != nil {
@@ -494,6 +514,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			Name:                            snapshot.Group.Name,
 			Platform:                        snapshot.Group.Platform,
 			IsExclusive:                     snapshot.Group.IsExclusive,
+			CheckinBalanceMode:              NormalizeCheckinBalanceMode(snapshot.Group.CheckinBalanceMode),
 			Status:                          snapshot.Group.Status,
 			Hydrated:                        true,
 			SubscriptionType:                snapshot.Group.SubscriptionType,

@@ -95,6 +95,16 @@ func FrozenBalance(v float64) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldFrozenBalance, v))
 }
 
+// CheckinBalance applies equality check predicate on the "checkin_balance" field. It's identical to CheckinBalanceEQ.
+func CheckinBalance(v float64) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinBalance, v))
+}
+
+// CheckinOverride applies equality check predicate on the "checkin_override" field. It's identical to CheckinOverrideEQ.
+func CheckinOverride(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinOverride, v))
+}
+
 // Concurrency applies equality check predicate on the "concurrency" field. It's identical to ConcurrencyEQ.
 func Concurrency(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldConcurrency, v))
@@ -583,6 +593,111 @@ func FrozenBalanceLT(v float64) predicate.User {
 // FrozenBalanceLTE applies the LTE predicate on the "frozen_balance" field.
 func FrozenBalanceLTE(v float64) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldFrozenBalance, v))
+}
+
+// CheckinBalanceEQ applies the EQ predicate on the "checkin_balance" field.
+func CheckinBalanceEQ(v float64) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinBalance, v))
+}
+
+// CheckinBalanceNEQ applies the NEQ predicate on the "checkin_balance" field.
+func CheckinBalanceNEQ(v float64) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldCheckinBalance, v))
+}
+
+// CheckinBalanceIn applies the In predicate on the "checkin_balance" field.
+func CheckinBalanceIn(vs ...float64) predicate.User {
+	return predicate.User(sql.FieldIn(FieldCheckinBalance, vs...))
+}
+
+// CheckinBalanceNotIn applies the NotIn predicate on the "checkin_balance" field.
+func CheckinBalanceNotIn(vs ...float64) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldCheckinBalance, vs...))
+}
+
+// CheckinBalanceGT applies the GT predicate on the "checkin_balance" field.
+func CheckinBalanceGT(v float64) predicate.User {
+	return predicate.User(sql.FieldGT(FieldCheckinBalance, v))
+}
+
+// CheckinBalanceGTE applies the GTE predicate on the "checkin_balance" field.
+func CheckinBalanceGTE(v float64) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldCheckinBalance, v))
+}
+
+// CheckinBalanceLT applies the LT predicate on the "checkin_balance" field.
+func CheckinBalanceLT(v float64) predicate.User {
+	return predicate.User(sql.FieldLT(FieldCheckinBalance, v))
+}
+
+// CheckinBalanceLTE applies the LTE predicate on the "checkin_balance" field.
+func CheckinBalanceLTE(v float64) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldCheckinBalance, v))
+}
+
+// CheckinOverrideEQ applies the EQ predicate on the "checkin_override" field.
+func CheckinOverrideEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideNEQ applies the NEQ predicate on the "checkin_override" field.
+func CheckinOverrideNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideIn applies the In predicate on the "checkin_override" field.
+func CheckinOverrideIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldCheckinOverride, vs...))
+}
+
+// CheckinOverrideNotIn applies the NotIn predicate on the "checkin_override" field.
+func CheckinOverrideNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldCheckinOverride, vs...))
+}
+
+// CheckinOverrideGT applies the GT predicate on the "checkin_override" field.
+func CheckinOverrideGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideGTE applies the GTE predicate on the "checkin_override" field.
+func CheckinOverrideGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideLT applies the LT predicate on the "checkin_override" field.
+func CheckinOverrideLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideLTE applies the LTE predicate on the "checkin_override" field.
+func CheckinOverrideLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideContains applies the Contains predicate on the "checkin_override" field.
+func CheckinOverrideContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideHasPrefix applies the HasPrefix predicate on the "checkin_override" field.
+func CheckinOverrideHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideHasSuffix applies the HasSuffix predicate on the "checkin_override" field.
+func CheckinOverrideHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideEqualFold applies the EqualFold predicate on the "checkin_override" field.
+func CheckinOverrideEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldCheckinOverride, v))
+}
+
+// CheckinOverrideContainsFold applies the ContainsFold predicate on the "checkin_override" field.
+func CheckinOverrideContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldCheckinOverride, v))
 }
 
 // ConcurrencyEQ applies the EQ predicate on the "concurrency" field.

@@ -11400,65 +11400,66 @@ func (m *BatchImageItemMutation) ResetEdge(name string) error {
 // BatchImageJobMutation represents an operation that mutates the BatchImageJob nodes in the graph.
 type BatchImageJobMutation struct {
 	config
-	op                  Op
-	typ                 string
-	id                  *int64
-	batch_id            *string
-	user_id             *int64
-	adduser_id          *int64
-	api_key_id          *int64
-	addapi_key_id       *int64
-	account_id          *int64
-	addaccount_id       *int64
-	provider            *string
-	model               *string
-	task_name           *string
-	status              *string
-	provider_job_name   *string
-	provider_input_ref  *string
-	provider_output_ref *string
-	gcs_input_uri       *string
-	gcs_output_uri      *string
-	item_count          *int
-	additem_count       *int
-	success_count       *int
-	addsuccess_count    *int
-	fail_count          *int
-	addfail_count       *int
-	cancelled_count     *int
-	addcancelled_count  *int
-	estimated_cost      *float64
-	addestimated_cost   *float64
-	hold_amount         *float64
-	addhold_amount      *float64
-	actual_cost         *float64
-	addactual_cost      *float64
-	currency            *string
-	hold_id             *string
-	idempotency_key     *string
-	request_hash        *string
-	manifest_hash       *string
-	retry_count         *int
-	addretry_count      *int
-	version             *int
-	addversion          *int
-	output_expires_at   *time.Time
-	input_deleted_at    *time.Time
-	output_deleted_at   *time.Time
-	downloaded_at       *time.Time
-	user_deleted_at     *time.Time
-	last_error_code     *string
-	last_error_message  *string
-	created_at          *time.Time
-	updated_at          *time.Time
-	submitted_at        *time.Time
-	started_at          *time.Time
-	finished_at         *time.Time
-	settled_at          *time.Time
-	clearedFields       map[string]struct{}
-	done                bool
-	oldValue            func(context.Context) (*BatchImageJob, error)
-	predicates          []predicate.BatchImageJob
+	op                      Op
+	typ                     string
+	id                      *int64
+	batch_id                *string
+	user_id                 *int64
+	adduser_id              *int64
+	api_key_id              *int64
+	addapi_key_id           *int64
+	account_id              *int64
+	addaccount_id           *int64
+	provider                *string
+	checkin_balance_allowed *bool
+	model                   *string
+	task_name               *string
+	status                  *string
+	provider_job_name       *string
+	provider_input_ref      *string
+	provider_output_ref     *string
+	gcs_input_uri           *string
+	gcs_output_uri          *string
+	item_count              *int
+	additem_count           *int
+	success_count           *int
+	addsuccess_count        *int
+	fail_count              *int
+	addfail_count           *int
+	cancelled_count         *int
+	addcancelled_count      *int
+	estimated_cost          *float64
+	addestimated_cost       *float64
+	hold_amount             *float64
+	addhold_amount          *float64
+	actual_cost             *float64
+	addactual_cost          *float64
+	currency                *string
+	hold_id                 *string
+	idempotency_key         *string
+	request_hash            *string
+	manifest_hash           *string
+	retry_count             *int
+	addretry_count          *int
+	version                 *int
+	addversion              *int
+	output_expires_at       *time.Time
+	input_deleted_at        *time.Time
+	output_deleted_at       *time.Time
+	downloaded_at           *time.Time
+	user_deleted_at         *time.Time
+	last_error_code         *string
+	last_error_message      *string
+	created_at              *time.Time
+	updated_at              *time.Time
+	submitted_at            *time.Time
+	started_at              *time.Time
+	finished_at             *time.Time
+	settled_at              *time.Time
+	clearedFields           map[string]struct{}
+	done                    bool
+	oldValue                func(context.Context) (*BatchImageJob, error)
+	predicates              []predicate.BatchImageJob
 }
 
 var _ ent.Mutation = (*BatchImageJobMutation)(nil)
@@ -11825,6 +11826,42 @@ func (m *BatchImageJobMutation) OldProvider(ctx context.Context) (v string, err 
 // ResetProvider resets all changes to the "provider" field.
 func (m *BatchImageJobMutation) ResetProvider() {
 	m.provider = nil
+}
+
+// SetCheckinBalanceAllowed sets the "checkin_balance_allowed" field.
+func (m *BatchImageJobMutation) SetCheckinBalanceAllowed(b bool) {
+	m.checkin_balance_allowed = &b
+}
+
+// CheckinBalanceAllowed returns the value of the "checkin_balance_allowed" field in the mutation.
+func (m *BatchImageJobMutation) CheckinBalanceAllowed() (r bool, exists bool) {
+	v := m.checkin_balance_allowed
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckinBalanceAllowed returns the old "checkin_balance_allowed" field's value of the BatchImageJob entity.
+// If the BatchImageJob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BatchImageJobMutation) OldCheckinBalanceAllowed(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckinBalanceAllowed is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckinBalanceAllowed requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckinBalanceAllowed: %w", err)
+	}
+	return oldValue.CheckinBalanceAllowed, nil
+}
+
+// ResetCheckinBalanceAllowed resets all changes to the "checkin_balance_allowed" field.
+func (m *BatchImageJobMutation) ResetCheckinBalanceAllowed() {
+	m.checkin_balance_allowed = nil
 }
 
 // SetModel sets the "model" field.
@@ -13589,7 +13626,7 @@ func (m *BatchImageJobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BatchImageJobMutation) Fields() []string {
-	fields := make([]string, 0, 40)
+	fields := make([]string, 0, 41)
 	if m.batch_id != nil {
 		fields = append(fields, batchimagejob.FieldBatchID)
 	}
@@ -13604,6 +13641,9 @@ func (m *BatchImageJobMutation) Fields() []string {
 	}
 	if m.provider != nil {
 		fields = append(fields, batchimagejob.FieldProvider)
+	}
+	if m.checkin_balance_allowed != nil {
+		fields = append(fields, batchimagejob.FieldCheckinBalanceAllowed)
 	}
 	if m.model != nil {
 		fields = append(fields, batchimagejob.FieldModel)
@@ -13728,6 +13768,8 @@ func (m *BatchImageJobMutation) Field(name string) (ent.Value, bool) {
 		return m.AccountID()
 	case batchimagejob.FieldProvider:
 		return m.Provider()
+	case batchimagejob.FieldCheckinBalanceAllowed:
+		return m.CheckinBalanceAllowed()
 	case batchimagejob.FieldModel:
 		return m.Model()
 	case batchimagejob.FieldTaskName:
@@ -13817,6 +13859,8 @@ func (m *BatchImageJobMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldAccountID(ctx)
 	case batchimagejob.FieldProvider:
 		return m.OldProvider(ctx)
+	case batchimagejob.FieldCheckinBalanceAllowed:
+		return m.OldCheckinBalanceAllowed(ctx)
 	case batchimagejob.FieldModel:
 		return m.OldModel(ctx)
 	case batchimagejob.FieldTaskName:
@@ -13930,6 +13974,13 @@ func (m *BatchImageJobMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetProvider(v)
+		return nil
+	case batchimagejob.FieldCheckinBalanceAllowed:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckinBalanceAllowed(v)
 		return nil
 	case batchimagejob.FieldModel:
 		v, ok := value.(string)
@@ -14533,6 +14584,9 @@ func (m *BatchImageJobMutation) ResetField(name string) error {
 		return nil
 	case batchimagejob.FieldProvider:
 		m.ResetProvider()
+		return nil
+	case batchimagejob.FieldCheckinBalanceAllowed:
+		m.ResetCheckinBalanceAllowed()
 		return nil
 	case batchimagejob.FieldModel:
 		m.ResetModel()
@@ -24467,6 +24521,7 @@ type GroupMutation struct {
 	peak_rate_multiplier                    *float64
 	addpeak_rate_multiplier                 *float64
 	is_exclusive                            *bool
+	checkin_balance_mode                    *string
 	status                                  *string
 	duplicate_operation_id                  *string
 	platform                                *string
@@ -25181,6 +25236,42 @@ func (m *GroupMutation) OldIsExclusive(ctx context.Context) (v bool, err error) 
 // ResetIsExclusive resets all changes to the "is_exclusive" field.
 func (m *GroupMutation) ResetIsExclusive() {
 	m.is_exclusive = nil
+}
+
+// SetCheckinBalanceMode sets the "checkin_balance_mode" field.
+func (m *GroupMutation) SetCheckinBalanceMode(s string) {
+	m.checkin_balance_mode = &s
+}
+
+// CheckinBalanceMode returns the value of the "checkin_balance_mode" field in the mutation.
+func (m *GroupMutation) CheckinBalanceMode() (r string, exists bool) {
+	v := m.checkin_balance_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckinBalanceMode returns the old "checkin_balance_mode" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldCheckinBalanceMode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckinBalanceMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckinBalanceMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckinBalanceMode: %w", err)
+	}
+	return oldValue.CheckinBalanceMode, nil
+}
+
+// ResetCheckinBalanceMode resets all changes to the "checkin_balance_mode" field.
+func (m *GroupMutation) ResetCheckinBalanceMode() {
+	m.checkin_balance_mode = nil
 }
 
 // SetStatus sets the "status" field.
@@ -28775,7 +28866,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 76)
+	fields := make([]string, 0, 77)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -28811,6 +28902,9 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.is_exclusive != nil {
 		fields = append(fields, group.FieldIsExclusive)
+	}
+	if m.checkin_balance_mode != nil {
+		fields = append(fields, group.FieldCheckinBalanceMode)
 	}
 	if m.status != nil {
 		fields = append(fields, group.FieldStatus)
@@ -29036,6 +29130,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.PeakRateMultiplier()
 	case group.FieldIsExclusive:
 		return m.IsExclusive()
+	case group.FieldCheckinBalanceMode:
+		return m.CheckinBalanceMode()
 	case group.FieldStatus:
 		return m.Status()
 	case group.FieldDuplicateOperationID:
@@ -29197,6 +29293,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldPeakRateMultiplier(ctx)
 	case group.FieldIsExclusive:
 		return m.OldIsExclusive(ctx)
+	case group.FieldCheckinBalanceMode:
+		return m.OldCheckinBalanceMode(ctx)
 	case group.FieldStatus:
 		return m.OldStatus(ctx)
 	case group.FieldDuplicateOperationID:
@@ -29417,6 +29515,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetIsExclusive(v)
+		return nil
+	case group.FieldCheckinBalanceMode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckinBalanceMode(v)
 		return nil
 	case group.FieldStatus:
 		v, ok := value.(string)
@@ -30472,6 +30577,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldIsExclusive:
 		m.ResetIsExclusive()
+		return nil
+	case group.FieldCheckinBalanceMode:
+		m.ResetCheckinBalanceMode()
 		return nil
 	case group.FieldStatus:
 		m.ResetStatus()
@@ -57006,6 +57114,9 @@ type UserMutation struct {
 	addbalance                    *float64
 	frozen_balance                *float64
 	addfrozen_balance             *float64
+	checkin_balance               *float64
+	addcheckin_balance            *float64
+	checkin_override              *string
 	concurrency                   *int
 	addconcurrency                *int
 	status                        *string
@@ -57509,6 +57620,98 @@ func (m *UserMutation) AddedFrozenBalance() (r float64, exists bool) {
 func (m *UserMutation) ResetFrozenBalance() {
 	m.frozen_balance = nil
 	m.addfrozen_balance = nil
+}
+
+// SetCheckinBalance sets the "checkin_balance" field.
+func (m *UserMutation) SetCheckinBalance(f float64) {
+	m.checkin_balance = &f
+	m.addcheckin_balance = nil
+}
+
+// CheckinBalance returns the value of the "checkin_balance" field in the mutation.
+func (m *UserMutation) CheckinBalance() (r float64, exists bool) {
+	v := m.checkin_balance
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckinBalance returns the old "checkin_balance" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldCheckinBalance(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckinBalance is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckinBalance requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckinBalance: %w", err)
+	}
+	return oldValue.CheckinBalance, nil
+}
+
+// AddCheckinBalance adds f to the "checkin_balance" field.
+func (m *UserMutation) AddCheckinBalance(f float64) {
+	if m.addcheckin_balance != nil {
+		*m.addcheckin_balance += f
+	} else {
+		m.addcheckin_balance = &f
+	}
+}
+
+// AddedCheckinBalance returns the value that was added to the "checkin_balance" field in this mutation.
+func (m *UserMutation) AddedCheckinBalance() (r float64, exists bool) {
+	v := m.addcheckin_balance
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCheckinBalance resets all changes to the "checkin_balance" field.
+func (m *UserMutation) ResetCheckinBalance() {
+	m.checkin_balance = nil
+	m.addcheckin_balance = nil
+}
+
+// SetCheckinOverride sets the "checkin_override" field.
+func (m *UserMutation) SetCheckinOverride(s string) {
+	m.checkin_override = &s
+}
+
+// CheckinOverride returns the value of the "checkin_override" field in the mutation.
+func (m *UserMutation) CheckinOverride() (r string, exists bool) {
+	v := m.checkin_override
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckinOverride returns the old "checkin_override" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldCheckinOverride(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckinOverride is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckinOverride requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckinOverride: %w", err)
+	}
+	return oldValue.CheckinOverride, nil
+}
+
+// ResetCheckinOverride resets all changes to the "checkin_override" field.
+func (m *UserMutation) ResetCheckinOverride() {
+	m.checkin_override = nil
 }
 
 // SetConcurrency sets the "concurrency" field.
@@ -59005,7 +59208,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 27)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -59029,6 +59232,12 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.frozen_balance != nil {
 		fields = append(fields, user.FieldFrozenBalance)
+	}
+	if m.checkin_balance != nil {
+		fields = append(fields, user.FieldCheckinBalance)
+	}
+	if m.checkin_override != nil {
+		fields = append(fields, user.FieldCheckinOverride)
 	}
 	if m.concurrency != nil {
 		fields = append(fields, user.FieldConcurrency)
@@ -59105,6 +59314,10 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.Balance()
 	case user.FieldFrozenBalance:
 		return m.FrozenBalance()
+	case user.FieldCheckinBalance:
+		return m.CheckinBalance()
+	case user.FieldCheckinOverride:
+		return m.CheckinOverride()
 	case user.FieldConcurrency:
 		return m.Concurrency()
 	case user.FieldStatus:
@@ -59164,6 +59377,10 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldBalance(ctx)
 	case user.FieldFrozenBalance:
 		return m.OldFrozenBalance(ctx)
+	case user.FieldCheckinBalance:
+		return m.OldCheckinBalance(ctx)
+	case user.FieldCheckinOverride:
+		return m.OldCheckinOverride(ctx)
 	case user.FieldConcurrency:
 		return m.OldConcurrency(ctx)
 	case user.FieldStatus:
@@ -59262,6 +59479,20 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFrozenBalance(v)
+		return nil
+	case user.FieldCheckinBalance:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckinBalance(v)
+		return nil
+	case user.FieldCheckinOverride:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckinOverride(v)
 		return nil
 	case user.FieldConcurrency:
 		v, ok := value.(int)
@@ -59396,6 +59627,9 @@ func (m *UserMutation) AddedFields() []string {
 	if m.addfrozen_balance != nil {
 		fields = append(fields, user.FieldFrozenBalance)
 	}
+	if m.addcheckin_balance != nil {
+		fields = append(fields, user.FieldCheckinBalance)
+	}
 	if m.addconcurrency != nil {
 		fields = append(fields, user.FieldConcurrency)
 	}
@@ -59420,6 +59654,8 @@ func (m *UserMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedBalance()
 	case user.FieldFrozenBalance:
 		return m.AddedFrozenBalance()
+	case user.FieldCheckinBalance:
+		return m.AddedCheckinBalance()
 	case user.FieldConcurrency:
 		return m.AddedConcurrency()
 	case user.FieldBalanceNotifyThreshold:
@@ -59450,6 +59686,13 @@ func (m *UserMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddFrozenBalance(v)
+		return nil
+	case user.FieldCheckinBalance:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCheckinBalance(v)
 		return nil
 	case user.FieldConcurrency:
 		v, ok := value.(int)
@@ -59568,6 +59811,12 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldFrozenBalance:
 		m.ResetFrozenBalance()
+		return nil
+	case user.FieldCheckinBalance:
+		m.ResetCheckinBalance()
+		return nil
+	case user.FieldCheckinOverride:
+		m.ResetCheckinOverride()
 		return nil
 	case user.FieldConcurrency:
 		m.ResetConcurrency()

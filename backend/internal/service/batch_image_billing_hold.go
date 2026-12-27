@@ -45,13 +45,14 @@ func buildBatchImageHoldCommand(job *BatchImageJob, requestID string, actualAmou
 		actualAmount = 0
 	}
 	return &BatchImageBalanceHoldCommand{
-		RequestID:          requestID,
-		APIKeyID:           *job.APIKeyID,
-		UserID:             job.UserID,
-		BatchID:            job.BatchID,
-		HoldAmount:         holdAmount,
-		ActualAmount:       actualAmount,
-		RequestPayloadHash: strings.TrimSpace(payloadHash),
+		RequestID:           requestID,
+		APIKeyID:            *job.APIKeyID,
+		UserID:              job.UserID,
+		BatchID:             job.BatchID,
+		HoldAmount:          holdAmount,
+		ActualAmount:        actualAmount,
+		AllowCheckinBalance: job.CheckinBalanceAllowed,
+		RequestPayloadHash:  strings.TrimSpace(payloadHash),
 	}, nil
 }
 

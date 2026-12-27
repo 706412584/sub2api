@@ -56,6 +56,9 @@ type APIKeyAuthUserSnapshot struct {
 	// UserGroupRPMOverrideGroupID 是成功查询 override 的分组（0 = 未查询或查询失败），
 	// 让 checkRPM 区分"该分组确认无 override"与"需要回源"。
 	UserGroupRPMOverrideGroupID int64 `json:"user_group_rpm_override_group_id,omitempty"`
+
+	// CheckinBalanceAllowed 表示当前 API Key 所用分组是否允许该用户消费签到余额。
+	CheckinBalanceAllowed bool `json:"checkin_balance_allowed,omitempty"`
 }
 
 // APIKeyAuthGroupSnapshot 分组快照
@@ -64,6 +67,7 @@ type APIKeyAuthGroupSnapshot struct {
 	Name                            string                        `json:"name"`
 	Platform                        string                        `json:"platform"`
 	IsExclusive                     bool                          `json:"is_exclusive"`
+	CheckinBalanceMode              string                        `json:"checkin_balance_mode,omitempty"`
 	Status                          string                        `json:"status"`
 	SubscriptionType                string                        `json:"subscription_type"`
 	RateMultiplier                  float64                       `json:"rate_multiplier"`

@@ -12,6 +12,8 @@ import (
 var (
 	ErrCheckinDisabled       = infraerrors.Forbidden("CHECKIN_DISABLED", "daily check-in is disabled")
 	ErrCheckinAlreadyClaimed = infraerrors.Conflict("CHECKIN_ALREADY_CLAIMED", "daily check-in already claimed")
+	ErrCheckinNotEligible    = infraerrors.Forbidden("CHECKIN_NOT_ELIGIBLE", "check-in eligibility requirements are not met")
+	ErrCheckinRewardDisabled = infraerrors.Forbidden("CHECKIN_REWARD_DISABLED", "daily check-in reward is not configured")
 )
 
 const (
@@ -19,13 +21,34 @@ const (
 )
 
 type UserCheckin struct {
-	ID           int64     `json:"id"`
-	UserID       int64     `json:"user_id"`
-	CheckinDate  string    `json:"checkin_date"`
-	RewardAmount float64   `json:"reward_amount"`
-	BalanceAfter float64   `json:"balance_after"`
-	Source       string    `json:"source"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID                  int64     `json:"id"`
+	UserID              int64     `json:"user_id"`
+	CheckinDate         string    `json:"checkin_date"`
+	RewardAmount        float64   `json:"reward_amount"`
+	BalanceAfter        float64   `json:"balance_after"`
+	CheckinBalanceAfter float64   `json:"checkin_balance_after"`
+	Source              string    `json:"source"`
+	CreatedAt           time.Time `json:"created_at"`
+}
+
+type CheckinUserSnapshot struct {
+	Balance         float64
+	CheckinBalance  float64
+	Status          string
+	CheckinOverride string
+	CreatedAt       time.Time
+}
+
+type CheckinBalanceLedgerEntry struct {
+	ID            int64     `json:"id"`
+	UserID        int64     `json:"user_id"`
+	Type          string    `json:"type"`
+	Amount        float64   `json:"amount"`
+	BalanceAfter  float64   `json:"balance_after"`
+	ReferenceType string    `json:"reference_type"`
+	ReferenceID   string    `json:"reference_id"`
+	Notes         string    `json:"notes"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 type CheckinRecord struct {
@@ -43,21 +66,31 @@ type CheckinStats struct {
 }
 
 type CheckinStatus struct {
-	Enabled         bool          `json:"enabled"`
-	RewardAmount    float64       `json:"reward_amount"`
-	CheckedIn       bool          `json:"checked_in"`
-	CheckedInToday  bool          `json:"checked_in_today"`
-	CheckinDate     string        `json:"checkin_date"`
-	NextAvailableAt time.Time     `json:"next_available_at"`
-	NextCheckinAt   time.Time     `json:"next_checkin_at"`
-	LastCheckinAt   *time.Time    `json:"last_checkin_at,omitempty"`
-	StreakDays      int           `json:"streak_days"`
-	Balance         *float64      `json:"balance,omitempty"`
-	Message         string        `json:"message,omitempty"`
-	AwardedAmount   *float64      `json:"awarded_amount,omitempty"`
-	NewBalance      *float64      `json:"new_balance,omitempty"`
-	Record          *UserCheckin  `json:"record,omitempty"`
-	Stats           *CheckinStats `json:"stats,omitempty"`
+	Enabled                  bool                      `json:"enabled"`
+	RewardMode               string                    `json:"reward_mode"`
+	RewardAmount             float64                   `json:"reward_amount"`
+	RewardMinAmount          float64                   `json:"reward_min_amount"`
+	RewardMaxAmount          float64                   `json:"reward_max_amount"`
+	RewardIncrementAmount    float64                   `json:"reward_increment_amount"`
+	RewardIncrementMaxAmount float64                   `json:"reward_increment_max_amount"`
+	RewardPreviewAmount      *float64                  `json:"reward_preview_amount,omitempty"`
+	CheckedIn                bool                      `json:"checked_in"`
+	CheckedInToday           bool                      `json:"checked_in_today"`
+	CheckinDate              string                    `json:"checkin_date"`
+	NextAvailableAt          time.Time                 `json:"next_available_at"`
+	NextCheckinAt            time.Time                 `json:"next_checkin_at"`
+	LastCheckinAt            *time.Time                `json:"last_checkin_at,omitempty"`
+	StreakDays               int                       `json:"streak_days"`
+	Eligible                 bool                      `json:"eligible"`
+	Eligibility              *CheckinEligibilityResult `json:"eligibility,omitempty"`
+	Balance                  *float64                  `json:"balance,omitempty"`
+	CheckinBalance           *float64                  `json:"checkin_balance,omitempty"`
+	Message                  string                    `json:"message,omitempty"`
+	AwardedAmount            *float64                  `json:"awarded_amount,omitempty"`
+	NewBalance               *float64                  `json:"new_balance,omitempty"`
+	NewCheckinBalance        *float64                  `json:"new_checkin_balance,omitempty"`
+	Record                   *UserCheckin              `json:"record,omitempty"`
+	Stats                    *CheckinStats             `json:"stats,omitempty"`
 }
 
 type CheckinRepository interface {
@@ -66,10 +99,17 @@ type CheckinRepository interface {
 	CountAndSumByUser(ctx context.Context, userID int64) (int64, float64, error)
 	CountCurrentStreak(ctx context.Context, userID int64, startDate string) (int, error)
 	Claim(ctx context.Context, userID int64, checkinDate string, rewardAmount float64) (*UserCheckin, error)
+	GetUserSnapshot(ctx context.Context, userID int64) (*CheckinUserSnapshot, error)
+	GetEligibilityMetrics(ctx context.Context, userID int64) (CheckinEligibilityMetrics, error)
+	GetEligibilityMetricsBatch(ctx context.Context, userIDs []int64) (map[int64]CheckinEligibilityMetrics, error)
+	ListLedgerPaginated(ctx context.Context, userID int64, page, pageSize int) ([]CheckinBalanceLedgerEntry, int64, error)
+	BatchSetCheckinOverride(ctx context.Context, userIDs []int64, override string) (int64, error)
+	ResetUserCheckinBalance(ctx context.Context, userID int64) (BalanceChange, error)
 }
 
 type checkinBalanceCacheInvalidator interface {
 	InvalidateUserBalance(ctx context.Context, userID int64) error
+	InvalidateUserCheckinBalance(ctx context.Context, userID int64) error
 }
 
 type CheckinService struct {
@@ -98,21 +138,29 @@ func NewCheckinService(
 }
 
 func (s *CheckinService) Status(ctx context.Context, userID int64, userTZ string, month string) (*CheckinStatus, error) {
-	settings, err := s.settingService.GetPublicSettings(ctx)
+	settings, err := s.settingService.GetCheckinSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
 	checkinDate, nextAvailableAt := checkinDateWindow(userTZ)
 	status := &CheckinStatus{
-		Enabled:         settings.CheckinEnabled,
-		RewardAmount:    resolveCheckinRewardAmount(settings),
+		Enabled:         settings.Enabled,
 		CheckinDate:     checkinDate,
 		NextAvailableAt: nextAvailableAt,
 		NextCheckinAt:   nextAvailableAt,
 	}
-	if !settings.CheckinEnabled {
+	applyCheckinRewardConfig(status, settings)
+	if !settings.Enabled {
 		return status, nil
 	}
+	snapshot, eligibility, err := s.resolveEligibility(ctx, userID, settings)
+	if err != nil {
+		return nil, err
+	}
+	status.Eligible = eligibility.Eligible
+	status.Eligibility = eligibility
+	status.Balance = &snapshot.Balance
+	status.CheckinBalance = &snapshot.CheckinBalance
 	record, err := s.repo.GetByUserAndDate(ctx, userID, checkinDate)
 	if err != nil {
 		return nil, err
@@ -121,7 +169,6 @@ func (s *CheckinService) Status(ctx context.Context, userID int64, userTZ string
 		status.CheckedIn = true
 		status.CheckedInToday = true
 		status.LastCheckinAt = &record.CreatedAt
-		status.Balance = &record.BalanceAfter
 		status.Record = record
 	}
 	streakStartDate := checkinDate
@@ -133,6 +180,11 @@ func (s *CheckinService) Status(ctx context.Context, userID int64, userTZ string
 		return nil, err
 	}
 	status.StreakDays = streak
+	todayReward := 0.0
+	if record != nil {
+		todayReward = record.RewardAmount
+	}
+	status.RewardPreviewAmount = resolveCheckinRewardPreview(settings, status.StreakDays, record != nil, todayReward)
 	stats, err := s.stats(ctx, userID, month, checkinDate, record != nil)
 	if err != nil {
 		return nil, err
@@ -142,18 +194,32 @@ func (s *CheckinService) Status(ctx context.Context, userID int64, userTZ string
 }
 
 func (s *CheckinService) Claim(ctx context.Context, userID int64, userTZ string) (*CheckinStatus, error) {
-	settings, err := s.settingService.GetPublicSettings(ctx)
+	settings, err := s.settingService.GetCheckinSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !settings.CheckinEnabled {
+	if !settings.Enabled {
 		return nil, ErrCheckinDisabled
 	}
-	rewardAmount := resolveCheckinRewardAmount(settings)
-	if rewardAmount <= 0 {
-		return nil, infraerrors.Forbidden("CHECKIN_REWARD_DISABLED", "daily check-in reward is not configured")
+	_, eligibility, err := s.resolveEligibility(ctx, userID, settings)
+	if err != nil {
+		return nil, err
+	}
+	if !eligibility.Eligible {
+		return nil, ErrCheckinNotEligible
 	}
 	checkinDate, nextAvailableAt := checkinDateWindow(userTZ)
+	previousStreak, err := s.repo.CountCurrentStreak(ctx, userID, previousCheckinDate(checkinDate))
+	if err != nil {
+		return nil, err
+	}
+	rewardAmount, err := resolveCheckinClaimReward(settings, previousStreak+1)
+	if err != nil {
+		return nil, err
+	}
+	if rewardAmount <= 0 {
+		return nil, ErrCheckinRewardDisabled
+	}
 	record, err := s.repo.Claim(ctx, userID, checkinDate, rewardAmount)
 	if err != nil {
 		return nil, err
@@ -164,30 +230,59 @@ func (s *CheckinService) Claim(ctx context.Context, userID int64, userTZ string)
 		return nil, err
 	}
 	awarded := record.RewardAmount
-	newBalance := record.BalanceAfter
-	return &CheckinStatus{
-		Enabled:         true,
-		RewardAmount:    rewardAmount,
-		CheckedIn:       true,
-		CheckedInToday:  true,
-		CheckinDate:     checkinDate,
-		NextAvailableAt: nextAvailableAt,
-		NextCheckinAt:   nextAvailableAt,
-		LastCheckinAt:   &record.CreatedAt,
-		StreakDays:      streak,
-		Balance:         &newBalance,
-		Message:         "签到成功",
-		AwardedAmount:   &awarded,
-		NewBalance:      &newBalance,
-		Record:          record,
-	}, nil
+	mainBalance := record.BalanceAfter
+	newCheckinBalance := record.CheckinBalanceAfter
+	status := &CheckinStatus{
+		Enabled:             true,
+		CheckedIn:           true,
+		CheckedInToday:      true,
+		CheckinDate:         checkinDate,
+		NextAvailableAt:     nextAvailableAt,
+		NextCheckinAt:       nextAvailableAt,
+		LastCheckinAt:       &record.CreatedAt,
+		StreakDays:          streak,
+		Eligible:            true,
+		Eligibility:         eligibility,
+		Balance:             &mainBalance,
+		CheckinBalance:      &newCheckinBalance,
+		Message:             "签到成功",
+		AwardedAmount:       &awarded,
+		NewBalance:          &mainBalance,
+		NewCheckinBalance:   &newCheckinBalance,
+		RewardPreviewAmount: &awarded,
+		Record:              record,
+	}
+	applyCheckinRewardConfig(status, settings)
+	return status, nil
 }
 
-func resolveCheckinRewardAmount(settings *PublicSettings) float64 {
-	if settings == nil {
-		return 0
+func (s *CheckinService) resolveEligibility(ctx context.Context, userID int64, settings *CheckinSettings) (*CheckinUserSnapshot, *CheckinEligibilityResult, error) {
+	snapshot, err := s.repo.GetUserSnapshot(ctx, userID)
+	if err != nil {
+		return nil, nil, err
 	}
-	return roundCheckinCurrencyAmount(settings.CheckinRewardAmount)
+	if snapshot == nil {
+		return nil, nil, ErrUserNotFound
+	}
+	metrics, err := s.repo.GetEligibilityMetrics(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	result := EvaluateCheckinEligibility(CheckinEligibilityInput{
+		Mode:                    settings.EligibilityMode,
+		Rules:                   settings.EligibilityRules,
+		Override:                snapshot.CheckinOverride,
+		Active:                  snapshot.Status == StatusActive,
+		CreatedAt:               snapshot.CreatedAt,
+		Now:                     time.Now(),
+		PaidRechargeAmount:      metrics.PaidRechargeAmount,
+		EffectiveConsumptionUSD: metrics.EffectiveConsumptionUSD,
+	})
+	return snapshot, &result, nil
+}
+
+func resolveCheckinRewardAmount(amount float64) float64 {
+	return roundCheckinCurrencyAmount(amount)
 }
 
 func roundCheckinCurrencyAmount(amount float64) float64 {
@@ -244,6 +339,7 @@ func (s *CheckinService) invalidateUserBalance(ctx context.Context, userID int64
 		cacheCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = s.billingInvalidator.InvalidateUserBalance(cacheCtx, userID)
+		_ = s.billingInvalidator.InvalidateUserCheckinBalance(cacheCtx, userID)
 	}()
 }
 

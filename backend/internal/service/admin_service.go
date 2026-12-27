@@ -26,6 +26,10 @@ type AdminService interface {
 	FindActiveUsersByBlacklistedEmails(ctx context.Context, emails []string) ([]User, error)
 	// BatchDisableUsers 批量禁用普通用户，返回实际禁用的人数。
 	BatchDisableUsers(ctx context.Context, userIDs []int64) (int, error)
+	// BatchSetCheckinOverride 批量设置用户签到资格覆盖（inherit/allow/deny）。
+	BatchSetCheckinOverride(ctx context.Context, userIDs []int64, override string) (int, error)
+	// ResetUserCheckinBalance clears dedicated check-in balance for a user.
+	ResetUserCheckinBalance(ctx context.Context, userID int64) (*User, error)
 	GetUserAPIKeys(ctx context.Context, userID int64, page, pageSize int, sortBy, sortOrder string) ([]APIKey, int64, error)
 	GetUserUsageStats(ctx context.Context, userID int64, period string) (any, error)
 	GetUserRPMStatus(ctx context.Context, userID int64) (*UserRPMStatus, error)
@@ -199,6 +203,8 @@ type UpdateUserInput struct {
 	// GroupRates 用户专属分组倍率配置
 	// map[groupID]*rate，nil 表示删除该分组的专属倍率
 	GroupRates map[int64]*float64
+	// CheckinOverride nil 表示不修改；取值 inherit/allow/deny。
+	CheckinOverride *string
 	// ActorAdminID 执行本次操作的管理员ID(来自JWT)，仅用于权限敏感操作的审计日志。
 	ActorAdminID int64
 }
@@ -242,18 +248,20 @@ type AdminBoundAuthIdentityChannel struct {
 }
 
 type CreateGroupInput struct {
-	Name                      string
-	Description               string
-	I18n                      GroupI18n // 名称与描述的界面语言译文
-	Platform                  string
-	RateMultiplier            float64
-	IsExclusive               bool
-	SubscriptionType          string   // standard/subscription
-	DailyLimitUSD             *float64 // 日限额 (USD)
-	WeeklyLimitUSD            *float64 // 周限额 (USD)
-	MonthlyLimitUSD           *float64 // 月限额 (USD)
-	LongContextPricingEnabled bool
-	ModelPricing              []ChannelModelPricing
+	Name                           string
+	Description                    string
+	I18n                           GroupI18n // 名称与描述的界面语言译文
+	Platform                       string
+	RateMultiplier                 float64
+	IsExclusive                    bool
+	CheckinBalanceMode             string
+	CheckinBalanceWhitelistUserIDs []int64
+	SubscriptionType               string   // standard/subscription
+	DailyLimitUSD                  *float64 // 日限额 (USD)
+	WeeklyLimitUSD                 *float64 // 周限额 (USD)
+	MonthlyLimitUSD                *float64 // 月限额 (USD)
+	LongContextPricingEnabled      bool
+	ModelPricing                   []ChannelModelPricing
 	// 图片生成计费配置（仅 antigravity 平台使用）
 	AllowImageGeneration         bool
 	AllowBatchImageGeneration    bool
@@ -337,19 +345,21 @@ type CreateGroupInput struct {
 }
 
 type UpdateGroupInput struct {
-	Name                      string
-	Description               *string
-	I18n                      *GroupI18n // nil 表示不修改；非 nil 整体替换
-	Platform                  string
-	RateMultiplier            *float64 // 使用指针以支持设置为0
-	IsExclusive               *bool
-	Status                    string
-	SubscriptionType          string   // standard/subscription
-	DailyLimitUSD             *float64 // 日限额 (USD)
-	WeeklyLimitUSD            *float64 // 周限额 (USD)
-	MonthlyLimitUSD           *float64 // 月限额 (USD)
-	LongContextPricingEnabled *bool
-	ModelPricing              *[]ChannelModelPricing
+	Name                           string
+	Description                    *string
+	I18n                           *GroupI18n // nil 表示不修改；非 nil 整体替换
+	Platform                       string
+	RateMultiplier                 *float64 // 使用指针以支持设置为0
+	IsExclusive                    *bool
+	CheckinBalanceMode             *string
+	CheckinBalanceWhitelistUserIDs *[]int64
+	Status                         string
+	SubscriptionType               string   // standard/subscription
+	DailyLimitUSD                  *float64 // 日限额 (USD)
+	WeeklyLimitUSD                 *float64 // 周限额 (USD)
+	MonthlyLimitUSD                *float64 // 月限额 (USD)
+	LongContextPricingEnabled      *bool
+	ModelPricing                   *[]ChannelModelPricing
 	// 图片生成计费配置（仅 antigravity 平台使用）
 	AllowImageGeneration         *bool
 	AllowBatchImageGeneration    *bool
@@ -763,6 +773,15 @@ type adminServiceImpl struct {
 	userPlatformQuotaRepo UserPlatformQuotaRepository
 	// 分组平台变更后用来失效渠道缓存；可为 nil（缓存会在 TTL 到期后自然重建）
 	channelCacheInvalidator ChannelCacheInvalidator
+	// checkinRepo 由 wire 注入；直接构造 struct 的单测可为 nil。
+	checkinRepo CheckinRepository
+}
+
+// SetCheckinRepository injects check-in repository capabilities used by admin user endpoints.
+func (s *adminServiceImpl) SetCheckinRepository(repo CheckinRepository) {
+	if s != nil {
+		s.checkinRepo = repo
+	}
 }
 
 // ChannelCacheInvalidator 失效渠道缓存。

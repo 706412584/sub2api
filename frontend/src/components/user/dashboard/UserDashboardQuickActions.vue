@@ -11,7 +11,7 @@
         <div class="min-w-0 flex-1">
           <p class="text-sm font-medium text-gray-900 dark:text-white">{{ t('dashboard.dailyCheckin') }}</p>
           <p class="text-xs text-gray-500 dark:text-dark-400">
-            {{ t('dashboard.dailyCheckinReward', { amount: formatRewardAmount(checkinRewardAmount) }) }}
+            {{ checkinRewardText }}
           </p>
         </div>
         <Icon
@@ -96,7 +96,27 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 const checkinEnabled = computed(() => appStore.cachedPublicSettings?.checkin_enabled === true)
+const checkinRewardMode = computed(
+  () => appStore.cachedPublicSettings?.checkin_reward_mode ?? 'fixed',
+)
 const checkinRewardAmount = computed(() => appStore.cachedPublicSettings?.checkin_reward_amount ?? 0)
+const checkinRewardText = computed(() => {
+  const settings = appStore.cachedPublicSettings
+  if (checkinRewardMode.value === 'random') {
+    return t('dashboard.dailyCheckinRewardRange', {
+      min: formatRewardAmount(settings?.checkin_reward_min_amount ?? 0),
+      max: formatRewardAmount(settings?.checkin_reward_max_amount ?? 0),
+    })
+  }
+  if (checkinRewardMode.value === 'increment') {
+    return t('dashboard.dailyCheckinRewardIncrement', {
+      amount: formatRewardAmount(checkinRewardAmount.value),
+    })
+  }
+  return t('dashboard.dailyCheckinReward', {
+    amount: formatRewardAmount(checkinRewardAmount.value),
+  })
+})
 function formatRewardAmount(value: number): string {
   return `$${(Number(value) || 0).toFixed(2)}`
 }

@@ -2845,25 +2845,59 @@ func (k *openAIWSTurnBillingAPIKeys) forTurn(turn int, conn *service.APIKey) *se
 	return conn
 }
 
-// refreshOpenAIWSTurnBillingAPIKey 返回本 turn 计费用的 API Key：分组取当前认证
-// 快照，其余字段与建连快照共享。不满足采用条件时原样返回建连快照。
+// refreshOpenAIWSTurnBillingAPIKey 返回本 turn 计费用的 API Key：分组与用户权限取当前认证
+// 快照，其余字段与建连快照共享。不满足采用条件时保留建连快照，但若无法确认当前分组
+// 签到余额权限则按失败关闭禁用签到余额消费。
 func refreshOpenAIWSTurnBillingAPIKey(ctx context.Context, lookup openAIWSTurnAPIKeyLookup, conn *service.APIKey) *service.APIKey {
 	if lookup == nil || conn == nil || conn.Key == "" || conn.GroupID == nil || conn.Group == nil {
-		return conn
+		return cloneAPIKeyCheckinBalanceDisabled(conn)
 	}
 	latest, err := lookup.GetByKey(ctx, conn.Key)
 	if err != nil || latest == nil || latest.ID != conn.ID || latest.GroupID == nil || *latest.GroupID != *conn.GroupID {
-		return conn
+		return cloneAPIKeyCheckinBalanceDisabled(conn)
 	}
 	group := latest.Group
 	if group == nil || group.ID != conn.Group.ID ||
 		group.Platform != conn.Group.Platform ||
 		group.SubscriptionType != conn.Group.SubscriptionType {
-		return conn
+		return cloneAPIKeyCheckinBalanceDisabled(conn)
 	}
 	turnKey := *conn
 	turnKey.Group = group
+	turnKey.User = refreshedOpenAIWSTurnUser(latest, conn)
 	return &turnKey
+}
+
+// cloneAPIKeyCheckinBalanceDisabled 在无法刷新认证快照时，只把签到余额权限
+// 按失败关闭降为 false；不改变计费分组与其它快照字段。权限原本为 false 时
+// 直接返回原指针，避免无谓分配。
+func cloneAPIKeyCheckinBalanceDisabled(apiKey *service.APIKey) *service.APIKey {
+	if apiKey == nil || apiKey.User == nil || !apiKey.User.CheckinBalanceAllowed {
+		return apiKey
+	}
+	cloned := *apiKey
+	userCopy := *apiKey.User
+	userCopy.CheckinBalanceAllowed = false
+	cloned.User = &userCopy
+	return &cloned
+}
+
+// refreshedOpenAIWSTurnUser 从最新认证快照复制用户（含分组相关的签到余额权限），
+// 避免长连接继续沿用建连时的旧权限。
+func refreshedOpenAIWSTurnUser(latest, conn *service.APIKey) *service.User {
+	if latest != nil && latest.User != nil {
+		userCopy := *latest.User
+		return &userCopy
+	}
+	if conn != nil && conn.User != nil {
+		userCopy := *conn.User
+		userCopy.CheckinBalanceAllowed = false
+		return &userCopy
+	}
+	if conn != nil {
+		return conn.User
+	}
+	return nil
 }
 
 // withOpenAIWSTurnBillingGroup 把本 turn 的计费分组换进认证分组上下文，使利润门
@@ -3929,13 +3963,17 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				sessionID := service.ExtractClientSessionID(c)
 				turnRecordPricingAt := turnPricing.currentOr(turnStart)
 				turnBillingAPIKey := turnBillingAPIKeys.forTurn(turn, apiKey)
+				turnBillingUser := apiKey.User
+				if turnBillingAPIKey != nil && turnBillingAPIKey.User != nil {
+					turnBillingUser = turnBillingAPIKey.User
+				}
 				cyberBlocked := service.GetOpsCyberPolicy(c) != nil
 				nativeV2 := service.HasCompactionTriggerInInput(cyberBlockBody)
 				h.submitOpenAIUsageRecordTask(ctx, result, func(taskCtx context.Context) {
 					if err := h.gatewayService.RecordUsage(taskCtx, &service.OpenAIRecordUsageInput{
 						Result:             result,
 						APIKey:             turnBillingAPIKey,
-						User:               apiKey.User,
+						User:               turnBillingUser,
 						Account:            account,
 						Subscription:       subscription,
 						InboundEndpoint:    inboundEndpoint,

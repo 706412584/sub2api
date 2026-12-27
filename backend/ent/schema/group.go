@@ -70,6 +70,10 @@ func (Group) Fields() []ent.Field {
 			Comment("高峰时段叠加倍率，仅在 peak_rate_enabled 且处于 [peak_start, peak_end) 时乘入文本倍率"),
 		field.Bool("is_exclusive").
 			Default(false),
+		field.String("checkin_balance_mode").
+			MaxLen(16).
+			Default("off").
+			Comment("Whether dedicated check-in balance can be spent in this group: off / whitelist / all"),
 		field.String("status").
 			MaxLen(20).
 			Default(domain.StatusActive),

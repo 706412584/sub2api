@@ -86,6 +86,7 @@ type UpdateUserRequest struct {
 	Status               string   `json:"status" binding:"omitempty,oneof=active disabled"`
 	AllowedGroups        *[]int64 `json:"allowed_groups"`
 	RestrictPublicGroups *bool    `json:"restrict_public_groups"`
+	CheckinOverride      *string  `json:"checkin_override" binding:"omitempty,oneof=inherit allow deny"`
 	// GroupRates 用户专属分组倍率配置
 	// map[groupID]*rate，nil 表示删除该分组的专属倍率
 	GroupRates map[int64]*float64 `json:"group_rates"`
@@ -371,6 +372,7 @@ func (h *UserHandler) Update(c *gin.Context) {
 		Status:               req.Status,
 		AllowedGroups:        req.AllowedGroups,
 		RestrictPublicGroups: req.RestrictPublicGroups,
+		CheckinOverride:      req.CheckinOverride,
 		GroupRates:           req.GroupRates,
 		ActorAdminID:         getAdminIDFromContext(c),
 	})
@@ -1006,4 +1008,93 @@ func (h *UserHandler) ResetUserPlatformQuotaWindow(c *gin.Context) {
 		out = append(out, quotaview.LazyZeroQuotaForResponse(records[i], now, true))
 	}
 	response.Success(c, map[string]any{"platform_quotas": out})
+}
+
+// BatchUpdateCheckinOverrideRequest sets check-in eligibility override for multiple users.
+// POST /api/v1/admin/users/batch-checkin-override
+type BatchUpdateCheckinOverrideRequest struct {
+	UserIDs  []int64 `json:"user_ids"`
+	All      bool    `json:"all"`
+	Override string  `json:"override" binding:"required,oneof=inherit allow deny"`
+}
+
+// batchCheckinUserIDLister is an optional capability of AdminService that
+// returns lightweight user IDs for bulk check-in override updates.
+type batchCheckinUserIDLister interface {
+	ListUserIDsForBatchCheckin(ctx context.Context) ([]int64, error)
+}
+
+func (h *UserHandler) BatchSetCheckinOverride(c *gin.Context) {
+	var req BatchUpdateCheckinOverrideRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	if !req.All && len(req.UserIDs) == 0 {
+		response.BadRequest(c, "user_ids is required unless all=true")
+		return
+	}
+	if !req.All && len(req.UserIDs) > 500 {
+		response.BadRequest(c, "user_ids cannot exceed 500")
+		return
+	}
+	userIDs := append([]int64(nil), req.UserIDs...)
+	if req.All {
+		userIDs = nil
+		if lister, ok := h.adminService.(batchCheckinUserIDLister); ok {
+			ids, err := lister.ListUserIDsForBatchCheckin(c.Request.Context())
+			if err != nil {
+				response.ErrorFrom(c, err)
+				return
+			}
+			userIDs = ids
+		} else {
+			page := 1
+			const pageSize = 500
+			for {
+				users, _, err := h.adminService.ListUsers(c.Request.Context(), page, pageSize, service.UserListFilters{}, "id", "asc")
+				if err != nil {
+					response.ErrorFrom(c, err)
+					return
+				}
+				for i := range users {
+					userIDs = append(userIDs, users[i].ID)
+				}
+				if len(users) < pageSize {
+					break
+				}
+				page++
+			}
+		}
+	}
+	if len(userIDs) == 0 {
+		response.Success(c, gin.H{"affected": 0})
+		return
+	}
+	affected, err := h.adminService.BatchSetCheckinOverride(c.Request.Context(), userIDs, req.Override)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"affected": affected})
+}
+
+// ResetCheckinBalance clears a user's dedicated check-in balance.
+// POST /api/v1/admin/users/:id/checkin-balance/reset
+func (h *UserHandler) ResetCheckinBalance(c *gin.Context) {
+	userID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || userID <= 0 {
+		response.BadRequest(c, "Invalid user ID")
+		return
+	}
+	user, err := h.adminService.ResetUserCheckinBalance(c.Request.Context(), userID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if scopedAdminWriteOnly(c, "users.balance.read") {
+		response.Success(c, gin.H{"id": userID, "checkin_balance": 0})
+		return
+	}
+	response.Success(c, dto.UserFromServiceAdmin(user))
 }

@@ -60,6 +60,7 @@ type BatchImageSettlementService struct {
 	UsageLogRepo UsageLogRepository
 	Pricing      BatchImagePricingResolver
 	AuthCache    APIKeyAuthCacheInvalidator
+	BillingCache *BillingCacheService
 	Config       *config.Config
 }
 
@@ -286,6 +287,9 @@ func (s *BatchImageSettlementService) recordUsageLog(ctx context.Context, job *B
 func (s *BatchImageSettlementService) invalidateAuthCache(ctx context.Context, userID int64) {
 	if s != nil && s.AuthCache != nil && userID > 0 {
 		s.AuthCache.InvalidateAuthCacheByUserID(ctx, userID)
+	}
+	if s != nil {
+		invalidateBatchImageBillingCache(ctx, s.BillingCache, userID)
 	}
 }
 

@@ -11,6 +11,10 @@ import (
 
 type stubAdminService struct {
 	users                               []service.User
+	checkinOverrideUserIDs              []int64
+	checkinOverrideValue                string
+	checkinOverrideCalls                int
+	resetCheckinBalanceUserID           int64
 	apiKeys                             []service.APIKey
 	groups                              []service.Group
 	accounts                            []service.Account
@@ -879,6 +883,39 @@ func (s *stubAdminService) CreateShadow(ctx context.Context, parentID int64, opt
 		Credentials:     map[string]any{},
 		Extra:           map[string]any{},
 	}, nil
+}
+
+func (s *stubAdminService) ListUserIDsForBatchCheckin(ctx context.Context) ([]int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := make([]int64, 0, len(s.users))
+	for i := range s.users {
+		ids = append(ids, s.users[i].ID)
+	}
+	return ids, nil
+}
+
+func (s *stubAdminService) BatchSetCheckinOverride(ctx context.Context, userIDs []int64, override string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.checkinOverrideUserIDs = append([]int64(nil), userIDs...)
+	s.checkinOverrideValue = override
+	s.checkinOverrideCalls++
+	return len(userIDs), nil
+}
+
+func (s *stubAdminService) ResetUserCheckinBalance(ctx context.Context, userID int64) (*service.User, error) {
+	s.mu.Lock()
+	s.resetCheckinBalanceUserID = userID
+	s.mu.Unlock()
+	for i := range s.users {
+		if s.users[i].ID == userID {
+			u := s.users[i]
+			u.CheckinBalance = 0
+			return &u, nil
+		}
+	}
+	return &service.User{ID: userID}, nil
 }
 
 // Ensure stub implements interface.

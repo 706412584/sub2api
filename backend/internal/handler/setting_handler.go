@@ -105,7 +105,12 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		BalanceLowNotifyThreshold:           settings.BalanceLowNotifyThreshold,
 		BalanceLowNotifyRechargeURL:         settings.BalanceLowNotifyRechargeURL,
 		CheckinEnabled:                      settings.CheckinEnabled,
+		CheckinRewardMode:                   settings.CheckinRewardMode,
 		CheckinRewardAmount:                 settings.CheckinRewardAmount,
+		CheckinRewardMinAmount:              settings.CheckinRewardMinAmount,
+		CheckinRewardMaxAmount:              settings.CheckinRewardMaxAmount,
+		CheckinRewardIncrementAmount:        settings.CheckinRewardIncrementAmount,
+		CheckinRewardIncrementMaxAmount:     settings.CheckinRewardIncrementMaxAmount,
 
 		ChannelMonitorEnabled:                settings.ChannelMonitorEnabled,
 		ChannelMonitorMode:                   settings.ChannelMonitorMode,

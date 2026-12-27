@@ -57,6 +57,8 @@ export default {
     checkDetailedLogs: 'Check detailed usage logs',
     dailyCheckin: 'Daily Check-in',
     dailyCheckinReward: 'Claim {amount} balance',
+    dailyCheckinRewardRange: 'Claim {min} - {max} balance randomly',
+    dailyCheckinRewardIncrement: 'Claim from {amount}, growing with your streak',
     redeemCode: 'Redeem Code',
     addBalanceWithCode: 'Add balance with a code'
   },

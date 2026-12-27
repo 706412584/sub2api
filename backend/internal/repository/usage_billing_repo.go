@@ -179,12 +179,18 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 	}
 
 	if cmd.BalanceCost > 0 {
-		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
+		newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(
+			ctx, tx, cmd.UserID, cmd.BalanceCost, cmd.AllowCheckinBalance, cmd.RequestID,
+		)
 		if err != nil {
 			return err
 		}
 		result.NewBalance = &newBalance
 		result.BalanceOverdrafted = !sufficient
+		result.CheckinBalanceUsed = checkinUsed
+		if cmd.AllowCheckinBalance {
+			result.NewCheckinBalance = &newCheckinBalance
+		}
 	}
 
 	// Key 已不存在时跳过其自身的额度/限速计数，其余结算项不受影响。
@@ -242,53 +248,109 @@ func incrementUsageBillingSubscription(ctx context.Context, tx *sql.Tx, subscrip
 	return service.ErrSubscriptionNotFound
 }
 
-func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, amount float64) (float64, bool, error) {
-	var newBalance float64
-	err := tx.QueryRowContext(ctx, `
-		UPDATE users
-		SET balance = balance - $1,
-			updated_at = NOW()
-		WHERE id = $2 AND deleted_at IS NULL AND balance >= $1
-		RETURNING balance
-	`, amount, userID).Scan(&newBalance)
-	if err == nil {
-		return newBalance, true, nil
+// deductUsageBillingBalance atomically deducts from check-in balance first when allowed,
+// then from the general balance. General balance may go negative on insufficient funds
+// to preserve the existing overdraft behavior; sufficient reports whether the combined
+// balance covered the charge.
+func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, amount float64, allowCheckin bool, requestID string) (newBalance, newCheckinBalance, checkinUsed float64, sufficient bool, err error) {
+	if !validNonNegativeFiniteAmount(amount) {
+		return 0, 0, 0, false, errors.New("deduction amount must be a nonnegative finite number")
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return 0, false, err
-	}
-
 	err = tx.QueryRowContext(ctx, `
-		UPDATE users
-		SET balance = balance - $1,
-			updated_at = NOW()
-		WHERE id = $2 AND deleted_at IS NULL
-		RETURNING balance
-	`, amount, userID).Scan(&newBalance)
+		WITH target AS (
+			SELECT id, balance, checkin_balance
+			FROM users
+			WHERE id = $2 AND deleted_at IS NULL
+			FOR UPDATE
+		),
+		calc AS (
+			SELECT id,
+			       balance,
+			       checkin_balance,
+			       CASE WHEN $3 THEN LEAST(checkin_balance, $1::numeric) ELSE 0 END AS checkin_used
+			FROM target
+		),
+		updated AS (
+			UPDATE users AS u
+			SET checkin_balance = calc.checkin_balance - calc.checkin_used,
+				balance = calc.balance - ($1::numeric - calc.checkin_used),
+				updated_at = NOW()
+			FROM calc
+			WHERE u.id = calc.id AND u.deleted_at IS NULL
+			RETURNING u.balance, u.checkin_balance, calc.checkin_used,
+			          (calc.balance + calc.checkin_used >= $1::numeric) AS sufficient
+		),
+		ledger AS (
+			INSERT INTO user_checkin_balance_ledger
+				(user_id, type, amount, balance_after, reference_type, reference_id, notes)
+			SELECT $2, 'spend', -checkin_used, checkin_balance, 'usage_billing', $4, ''
+			FROM updated
+			WHERE checkin_used > 0
+		)
+		SELECT balance, checkin_balance, checkin_used, sufficient
+		FROM updated
+	`, amount, userID, allowCheckin, truncateCheckinLedgerReferenceID(requestID)).Scan(&newBalance, &newCheckinBalance, &checkinUsed, &sufficient)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, service.ErrUserNotFound
+		return 0, 0, 0, false, service.ErrUserNotFound
 	}
 	if err != nil {
-		return 0, false, err
+		return 0, 0, 0, false, err
 	}
-	return newBalance, false, nil
+	return newBalance, newCheckinBalance, checkinUsed, sufficient, nil
 }
 
 func reserveUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
-	if cmd.HoldAmount <= 0 {
+	if !validNonNegativeFiniteAmount(cmd.HoldAmount) {
+		return nil, errors.New("batch image hold amount must be a nonnegative finite number")
+	}
+	if cmd.HoldAmount == 0 {
 		return &service.BatchImageBalanceHoldResult{}, nil
 	}
-	var balance, frozen float64
+	var balance, checkinBalance, frozen, checkinUsed float64
 	err := tx.QueryRowContext(ctx, `
-		UPDATE users
-		SET balance = balance - $1,
-			frozen_balance = COALESCE(frozen_balance, 0) + $1,
-			updated_at = NOW()
-		WHERE id = $2 AND deleted_at IS NULL AND balance >= $1
-		RETURNING balance, frozen_balance
-	`, cmd.HoldAmount, cmd.UserID).Scan(&balance, &frozen)
+		WITH target AS (
+			SELECT id, balance, checkin_balance, frozen_balance
+			FROM users
+			WHERE id = $2 AND deleted_at IS NULL
+			FOR UPDATE
+		),
+		calc AS (
+			SELECT id,
+			       balance,
+			       checkin_balance,
+			       frozen_balance,
+			       CASE WHEN $3 THEN LEAST(checkin_balance, $1::numeric) ELSE 0 END AS checkin_used
+			FROM target
+		),
+		updated AS (
+			UPDATE users AS u
+			SET checkin_balance = calc.checkin_balance - calc.checkin_used,
+				balance = calc.balance - ($1::numeric - calc.checkin_used),
+				frozen_balance = COALESCE(calc.frozen_balance, 0) + $1::numeric,
+				updated_at = NOW()
+			FROM calc
+			WHERE u.id = calc.id
+			  AND u.deleted_at IS NULL
+			  AND calc.balance + calc.checkin_used >= $1::numeric
+			RETURNING u.balance, u.checkin_balance, u.frozen_balance, calc.checkin_used
+		),
+		hold AS (
+			INSERT INTO batch_image_balance_holds
+				(batch_id, api_key_id, user_id, balance_amount, checkin_balance_amount, status)
+			SELECT $4, $5, $2, $1::numeric - checkin_used, checkin_used, 'held'
+			FROM updated
+			ON CONFLICT (batch_id, api_key_id) DO NOTHING
+		)
+		SELECT balance, checkin_balance, frozen_balance, checkin_used
+		FROM updated
+	`, cmd.HoldAmount, cmd.UserID, cmd.AllowCheckinBalance, cmd.BatchID, cmd.APIKeyID).Scan(&balance, &checkinBalance, &frozen, &checkinUsed)
 	if err == nil {
-		return &service.BatchImageBalanceHoldResult{NewBalance: &balance, FrozenBalance: &frozen}, nil
+		return &service.BatchImageBalanceHoldResult{
+			NewBalance:         &balance,
+			NewCheckinBalance:  &checkinBalance,
+			FrozenBalance:      &frozen,
+			CheckinBalanceUsed: checkinUsed,
+		}, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -301,26 +363,106 @@ func reserveUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *
 	return nil, service.ErrBatchImageInsufficientBalance
 }
 
+type batchImageHoldSplit struct {
+	balanceAmount float64
+	checkinAmount float64
+	status        string
+	found         bool
+}
+
+func loadBatchImageHoldSplitForUpdate(ctx context.Context, tx *sql.Tx, batchID string, apiKeyID int64) (batchImageHoldSplit, error) {
+	var split batchImageHoldSplit
+	err := tx.QueryRowContext(ctx, `
+		SELECT balance_amount, checkin_balance_amount, status
+		FROM batch_image_balance_holds
+		WHERE batch_id = $1 AND api_key_id = $2
+		FOR UPDATE
+	`, batchID, apiKeyID).Scan(&split.balanceAmount, &split.checkinAmount, &split.status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return split, nil
+	}
+	if err != nil {
+		return split, err
+	}
+	split.found = true
+	return split, nil
+}
+
 func captureUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
-	if cmd.HoldAmount <= 0 && cmd.ActualAmount <= 0 {
+	if !validNonNegativeFiniteAmount(cmd.HoldAmount) || !validNonNegativeFiniteAmount(cmd.ActualAmount) {
+		return nil, errors.New("batch image capture amounts must be nonnegative finite numbers")
+	}
+	if cmd.HoldAmount == 0 && cmd.ActualAmount == 0 {
 		return &service.BatchImageBalanceHoldResult{}, nil
 	}
 	if cmd.ActualAmount-cmd.HoldAmount > 0.00000001 {
 		return nil, service.ErrBatchImageSettlementCostExceedsHold
 	}
-	var balance, frozen float64
-	err := tx.QueryRowContext(ctx, `
-		UPDATE users
-		SET balance = balance
-				+ CASE WHEN $1 > $2 THEN $1 - $2 ELSE 0 END
-				- CASE WHEN $2 > $1 THEN $2 - $1 ELSE 0 END,
-			frozen_balance = COALESCE(frozen_balance, 0) - $1,
-			updated_at = NOW()
-		WHERE id = $3 AND deleted_at IS NULL AND COALESCE(frozen_balance, 0) >= $1
-		RETURNING balance, frozen_balance
-	`, cmd.HoldAmount, cmd.ActualAmount, cmd.UserID).Scan(&balance, &frozen)
+	actual := cmd.ActualAmount
+	if actual > cmd.HoldAmount {
+		actual = cmd.HoldAmount
+	}
+	split, err := loadBatchImageHoldSplitForUpdate(ctx, tx, cmd.BatchID, cmd.APIKeyID)
+	if err != nil {
+		return nil, err
+	}
+	if !split.found {
+		// Legacy holds created before the split table existed were fully funded from balance.
+		split.balanceAmount = cmd.HoldAmount
+		split.checkinAmount = 0
+		split.status = "held"
+		split.found = false
+	}
+	if split.status != "held" {
+		return &service.BatchImageBalanceHoldResult{}, nil
+	}
+	checkinUsed := split.checkinAmount
+	if actual < checkinUsed {
+		checkinUsed = actual
+	}
+	balanceUsed := actual - checkinUsed
+	balanceRefund := split.balanceAmount - balanceUsed
+	if balanceRefund < 0 {
+		balanceRefund = 0
+	}
+	checkinRefund := split.checkinAmount - checkinUsed
+	if checkinRefund < 0 {
+		checkinRefund = 0
+	}
+
+	var balance, checkinBalance, frozen float64
+	err = tx.QueryRowContext(ctx, `
+		WITH updated AS (
+			UPDATE users
+			SET balance = balance + $1::numeric,
+				checkin_balance = checkin_balance + $2::numeric,
+				frozen_balance = COALESCE(frozen_balance, 0) - $3::numeric,
+				updated_at = NOW()
+			WHERE id = $4 AND deleted_at IS NULL AND COALESCE(frozen_balance, 0) >= $3::numeric
+			RETURNING balance, checkin_balance, frozen_balance
+		),
+		ledger AS (
+			INSERT INTO user_checkin_balance_ledger
+				(user_id, type, amount, balance_after, reference_type, reference_id, notes)
+			SELECT $4, 'spend', $5::numeric, checkin_balance, 'batch_image_capture', $6, ''
+			FROM updated
+			WHERE $5::numeric < 0
+		),
+		hold AS (
+			UPDATE batch_image_balance_holds
+			SET status = 'captured'
+			WHERE batch_id = $6 AND api_key_id = $7 AND status = 'held'
+		)
+		SELECT balance, checkin_balance, frozen_balance
+		FROM updated
+	`, balanceRefund, checkinRefund, cmd.HoldAmount, cmd.UserID, -checkinUsed, truncateCheckinLedgerReferenceID(cmd.BatchID), cmd.APIKeyID).Scan(&balance, &checkinBalance, &frozen)
 	if err == nil {
-		return &service.BatchImageBalanceHoldResult{NewBalance: &balance, FrozenBalance: &frozen}, nil
+		return &service.BatchImageBalanceHoldResult{
+			NewBalance:         &balance,
+			NewCheckinBalance:  &checkinBalance,
+			FrozenBalance:      &frozen,
+			CheckinBalanceUsed: checkinUsed,
+		}, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -334,7 +476,10 @@ func captureUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *
 }
 
 func releaseUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
-	if cmd.HoldAmount <= 0 {
+	if !validNonNegativeFiniteAmount(cmd.HoldAmount) {
+		return nil, errors.New("batch image hold amount must be a nonnegative finite number")
+	}
+	if cmd.HoldAmount == 0 {
 		return &service.BatchImageBalanceHoldResult{}, nil
 	}
 	// 释放前校验该 job 确实预留过 hold（hold request id 已被 claim），
@@ -347,17 +492,45 @@ func releaseUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *
 		logger.LegacyPrintf("repository.usage_billing", "[BatchImage] release skipped, hold was never reserved: batch=%s", cmd.BatchID)
 		return &service.BatchImageBalanceHoldResult{}, nil
 	}
-	var balance, frozen float64
-	err := tx.QueryRowContext(ctx, `
-		UPDATE users
-		SET balance = balance + $1,
-			frozen_balance = COALESCE(frozen_balance, 0) - $1,
-			updated_at = NOW()
-		WHERE id = $2 AND deleted_at IS NULL AND COALESCE(frozen_balance, 0) >= $1
-		RETURNING balance, frozen_balance
-	`, cmd.HoldAmount, cmd.UserID).Scan(&balance, &frozen)
+	split, err := loadBatchImageHoldSplitForUpdate(ctx, tx, cmd.BatchID, cmd.APIKeyID)
+	if err != nil {
+		return nil, err
+	}
+	if !split.found {
+		split.balanceAmount = cmd.HoldAmount
+		split.checkinAmount = 0
+		split.status = "held"
+		split.found = false
+	}
+	if split.status != "held" {
+		return &service.BatchImageBalanceHoldResult{}, nil
+	}
+
+	var balance, checkinBalance, frozen float64
+	err = tx.QueryRowContext(ctx, `
+		WITH updated AS (
+			UPDATE users
+			SET balance = balance + $1::numeric,
+				checkin_balance = checkin_balance + $2::numeric,
+				frozen_balance = COALESCE(frozen_balance, 0) - $3::numeric,
+				updated_at = NOW()
+			WHERE id = $4 AND deleted_at IS NULL AND COALESCE(frozen_balance, 0) >= $3::numeric
+			RETURNING balance, checkin_balance, frozen_balance
+		),
+		hold AS (
+			UPDATE batch_image_balance_holds
+			SET status = 'released'
+			WHERE batch_id = $5 AND api_key_id = $6 AND status = 'held'
+		)
+		SELECT balance, checkin_balance, frozen_balance
+		FROM updated
+	`, split.balanceAmount, split.checkinAmount, cmd.HoldAmount, cmd.UserID, cmd.BatchID, cmd.APIKeyID).Scan(&balance, &checkinBalance, &frozen)
 	if err == nil {
-		return &service.BatchImageBalanceHoldResult{NewBalance: &balance, FrozenBalance: &frozen}, nil
+		return &service.BatchImageBalanceHoldResult{
+			NewBalance:        &balance,
+			NewCheckinBalance: &checkinBalance,
+			FrozenBalance:     &frozen,
+		}, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err

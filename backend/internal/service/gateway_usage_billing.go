@@ -238,11 +238,28 @@ func postUsageBilling(ctx context.Context, p *postUsageBillingParams, deps *bill
 		}
 	} else {
 		if cost.ActualCost > 0 {
-			if err := deps.userRepo.DeductBalance(billingCtx, p.User.ID, cost.ActualCost); err != nil {
+			deducted := false
+			if repo, ok := deps.userRepo.(CheckinBalanceDeductRepository); ok && repo != nil {
+				requestID := strings.TrimSpace(p.DeductionKey)
+				if requestID == "" {
+					requestID = "legacy:" + generateRequestID()
+				}
+				if _, err := repo.DeductBalanceWithCheckin(billingCtx, p.User.ID, cost.ActualCost, p.User.CheckinBalanceAllowed, requestID); err != nil {
+					slog.Error("deduct balance failed", "user_id", p.User.ID, "error", err)
+				} else {
+					deducted = true
+				}
+			} else if err := deps.userRepo.DeductBalance(billingCtx, p.User.ID, cost.ActualCost); err != nil {
 				slog.Error("deduct balance failed", "user_id", p.User.ID, "error", err)
-			} else if deps.billingCacheService != nil {
+			} else {
+				deducted = true
+			}
+			if deducted && deps.billingCacheService != nil {
 				if err := deps.billingCacheService.InvalidateUserBalance(billingCtx, p.User.ID); err != nil {
 					slog.Warn("invalidate balance cache after legacy deduction failed", "user_id", p.User.ID, "error", err)
+				}
+				if err := deps.billingCacheService.InvalidateUserCheckinBalance(billingCtx, p.User.ID); err != nil {
+					slog.Warn("invalidate checkin balance cache after legacy deduction failed", "user_id", p.User.ID, "error", err)
 				}
 			}
 		}
@@ -371,12 +388,13 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 	}
 
 	cmd := &UsageBillingCommand{
-		RequestID:          requestID,
-		APIKeyID:           p.APIKey.ID,
-		UserID:             p.User.ID,
-		AccountID:          p.Account.ID,
-		AccountType:        p.Account.Type,
-		RequestPayloadHash: strings.TrimSpace(p.RequestPayloadHash),
+		RequestID:           requestID,
+		APIKeyID:            p.APIKey.ID,
+		UserID:              p.User.ID,
+		AccountID:           p.Account.ID,
+		AccountType:         p.Account.Type,
+		RequestPayloadHash:  strings.TrimSpace(p.RequestPayloadHash),
+		AllowCheckinBalance: p.User.CheckinBalanceAllowed,
 	}
 	if usageLog != nil {
 		cmd.Model = usageLog.Model
@@ -554,6 +572,23 @@ func syncBalanceCacheAfterDeduction(ctx context.Context, p *postUsageBillingPara
 	if p == nil || p.Cost == nil || p.User == nil || deps == nil || deps.billingCacheService == nil {
 		return
 	}
+	mainDeducted := p.Cost.ActualCost
+	if result != nil {
+		if result.CheckinBalanceUsed > 0 {
+			if err := deps.billingCacheService.DeductCheckinBalanceCache(ctx, p.User.ID, result.CheckinBalanceUsed); err != nil {
+				slog.Warn("deduct checkin balance cache after deduction failed, invalidating",
+					"user_id", p.User.ID,
+					"checkin_balance_used", result.CheckinBalanceUsed,
+					"error", err,
+				)
+				_ = deps.billingCacheService.InvalidateUserCheckinBalance(ctx, p.User.ID)
+			}
+			mainDeducted = p.Cost.ActualCost - result.CheckinBalanceUsed
+			if mainDeducted < 0 {
+				mainDeducted = 0
+			}
+		}
+	}
 	if result != nil && result.NewBalance != nil && deps.billingCacheService.balanceBelowEligibilityThreshold(*result.NewBalance) {
 		if err := deps.billingCacheService.InvalidateUserBalance(ctx, p.User.ID); err != nil {
 			slog.Warn("invalidate balance cache after exhausted deduction failed",
@@ -565,17 +600,20 @@ func syncBalanceCacheAfterDeduction(ctx context.Context, p *postUsageBillingPara
 		}
 		return
 	}
+	if mainDeducted <= 0 {
+		return
+	}
 	if deps.billingCacheService.InflightReservationEnabled() {
 		// 在途预留开启时同步扣减余额缓存：计费任务结束后才会释放预留，
 		// 必须保证此时准入读取的缓存余额已反映本次扣费，否则释放与扣减之间
 		// 仍存在「在途=0 且余额未扣」的窗口。本函数运行在计费 worker 中，不在请求热路径。
-		err := deps.billingCacheService.DeductBalanceCache(ctx, p.User.ID, p.Cost.ActualCost)
+		err := deps.billingCacheService.DeductBalanceCache(ctx, p.User.ID, mainDeducted)
 		if err == nil {
 			return
 		}
 		logger.LegacyPrintf("service.gateway", "Warning: sync deduct balance cache failed for user %d, falling back to queue: %v", p.User.ID, err)
 	}
-	deps.billingCacheService.QueueDeductBalance(p.User.ID, p.Cost.ActualCost)
+	deps.billingCacheService.QueueDeductBalance(p.User.ID, mainDeducted)
 }
 
 // notifyBalanceLow sends balance low notification after deduction.
@@ -619,7 +657,11 @@ func notifyBalanceLow(ctx context.Context, p *postUsageBillingParams, deps *bill
 func resolveBalanceTransition(p *postUsageBillingParams, result *UsageBillingApplyResult) (oldBalance, newBalance float64) {
 	if result != nil && result.NewBalance != nil {
 		newBalance = *result.NewBalance
-		deducted := decimal.NewFromFloat(QuantizeUsageBillingAmount(p.Cost.ActualCost))
+		mainCost := p.Cost.ActualCost - result.CheckinBalanceUsed
+		if mainCost < 0 {
+			mainCost = 0
+		}
+		deducted := decimal.NewFromFloat(QuantizeUsageBillingAmount(mainCost))
 		oldBalance, _ = decimal.NewFromFloat(newBalance).Add(deducted).Round(UsageBillingMonetaryScale).Float64()
 		return oldBalance, newBalance
 	}

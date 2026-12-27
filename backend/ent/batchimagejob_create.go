@@ -68,6 +68,20 @@ func (_c *BatchImageJobCreate) SetProvider(v string) *BatchImageJobCreate {
 	return _c
 }
 
+// SetCheckinBalanceAllowed sets the "checkin_balance_allowed" field.
+func (_c *BatchImageJobCreate) SetCheckinBalanceAllowed(v bool) *BatchImageJobCreate {
+	_c.mutation.SetCheckinBalanceAllowed(v)
+	return _c
+}
+
+// SetNillableCheckinBalanceAllowed sets the "checkin_balance_allowed" field if the given value is not nil.
+func (_c *BatchImageJobCreate) SetNillableCheckinBalanceAllowed(v *bool) *BatchImageJobCreate {
+	if v != nil {
+		_c.SetCheckinBalanceAllowed(*v)
+	}
+	return _c
+}
+
 // SetModel sets the "model" field.
 func (_c *BatchImageJobCreate) SetModel(v string) *BatchImageJobCreate {
 	_c.mutation.SetModel(v)
@@ -577,6 +591,10 @@ func (_c *BatchImageJobCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *BatchImageJobCreate) defaults() {
+	if _, ok := _c.mutation.CheckinBalanceAllowed(); !ok {
+		v := batchimagejob.DefaultCheckinBalanceAllowed
+		_c.mutation.SetCheckinBalanceAllowed(v)
+	}
 	if _, ok := _c.mutation.TaskName(); !ok {
 		v := batchimagejob.DefaultTaskName
 		_c.mutation.SetTaskName(v)
@@ -643,6 +661,9 @@ func (_c *BatchImageJobCreate) check() error {
 		if err := batchimagejob.ProviderValidator(v); err != nil {
 			return &ValidationError{Name: "provider", err: fmt.Errorf(`ent: validator failed for field "BatchImageJob.provider": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.CheckinBalanceAllowed(); !ok {
+		return &ValidationError{Name: "checkin_balance_allowed", err: errors.New(`ent: missing required field "BatchImageJob.checkin_balance_allowed"`)}
 	}
 	if _, ok := _c.mutation.Model(); !ok {
 		return &ValidationError{Name: "model", err: errors.New(`ent: missing required field "BatchImageJob.model"`)}
@@ -799,6 +820,10 @@ func (_c *BatchImageJobCreate) createSpec() (*BatchImageJob, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.Provider(); ok {
 		_spec.SetField(batchimagejob.FieldProvider, field.TypeString, value)
 		_node.Provider = value
+	}
+	if value, ok := _c.mutation.CheckinBalanceAllowed(); ok {
+		_spec.SetField(batchimagejob.FieldCheckinBalanceAllowed, field.TypeBool, value)
+		_node.CheckinBalanceAllowed = value
 	}
 	if value, ok := _c.mutation.Model(); ok {
 		_spec.SetField(batchimagejob.FieldModel, field.TypeString, value)
@@ -1067,6 +1092,18 @@ func (u *BatchImageJobUpsert) SetProvider(v string) *BatchImageJobUpsert {
 // UpdateProvider sets the "provider" field to the value that was provided on create.
 func (u *BatchImageJobUpsert) UpdateProvider() *BatchImageJobUpsert {
 	u.SetExcluded(batchimagejob.FieldProvider)
+	return u
+}
+
+// SetCheckinBalanceAllowed sets the "checkin_balance_allowed" field.
+func (u *BatchImageJobUpsert) SetCheckinBalanceAllowed(v bool) *BatchImageJobUpsert {
+	u.Set(batchimagejob.FieldCheckinBalanceAllowed, v)
+	return u
+}
+
+// UpdateCheckinBalanceAllowed sets the "checkin_balance_allowed" field to the value that was provided on create.
+func (u *BatchImageJobUpsert) UpdateCheckinBalanceAllowed() *BatchImageJobUpsert {
+	u.SetExcluded(batchimagejob.FieldCheckinBalanceAllowed)
 	return u
 }
 
@@ -1800,6 +1837,20 @@ func (u *BatchImageJobUpsertOne) SetProvider(v string) *BatchImageJobUpsertOne {
 func (u *BatchImageJobUpsertOne) UpdateProvider() *BatchImageJobUpsertOne {
 	return u.Update(func(s *BatchImageJobUpsert) {
 		s.UpdateProvider()
+	})
+}
+
+// SetCheckinBalanceAllowed sets the "checkin_balance_allowed" field.
+func (u *BatchImageJobUpsertOne) SetCheckinBalanceAllowed(v bool) *BatchImageJobUpsertOne {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.SetCheckinBalanceAllowed(v)
+	})
+}
+
+// UpdateCheckinBalanceAllowed sets the "checkin_balance_allowed" field to the value that was provided on create.
+func (u *BatchImageJobUpsertOne) UpdateCheckinBalanceAllowed() *BatchImageJobUpsertOne {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.UpdateCheckinBalanceAllowed()
 	})
 }
 
@@ -2798,6 +2849,20 @@ func (u *BatchImageJobUpsertBulk) SetProvider(v string) *BatchImageJobUpsertBulk
 func (u *BatchImageJobUpsertBulk) UpdateProvider() *BatchImageJobUpsertBulk {
 	return u.Update(func(s *BatchImageJobUpsert) {
 		s.UpdateProvider()
+	})
+}
+
+// SetCheckinBalanceAllowed sets the "checkin_balance_allowed" field.
+func (u *BatchImageJobUpsertBulk) SetCheckinBalanceAllowed(v bool) *BatchImageJobUpsertBulk {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.SetCheckinBalanceAllowed(v)
+	})
+}
+
+// UpdateCheckinBalanceAllowed sets the "checkin_balance_allowed" field to the value that was provided on create.
+func (u *BatchImageJobUpsertBulk) UpdateCheckinBalanceAllowed() *BatchImageJobUpsertBulk {
+	return u.Update(func(s *BatchImageJobUpsert) {
+		s.UpdateCheckinBalanceAllowed()
 	})
 }
 

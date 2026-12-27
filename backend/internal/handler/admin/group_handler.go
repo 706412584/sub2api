@@ -185,18 +185,20 @@ func sanitizeUpdateGroupRequestForSimpleMode(req *UpdateGroupRequest) {
 
 // CreateGroupRequest represents create group request
 type CreateGroupRequest struct {
-	Name                      string                        `json:"name" binding:"required"`
-	Description               string                        `json:"description"`
-	I18n                      service.GroupI18n             `json:"i18n"` // 名称与描述的界面语言译文
-	Platform                  string                        `json:"platform" binding:"omitempty,group_platform"`
-	RateMultiplier            float64                       `json:"rate_multiplier"`
-	IsExclusive               bool                          `json:"is_exclusive"`
-	SubscriptionType          string                        `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
-	DailyLimitUSD             optionalLimitField            `json:"daily_limit_usd"`
-	WeeklyLimitUSD            optionalLimitField            `json:"weekly_limit_usd"`
-	MonthlyLimitUSD           optionalLimitField            `json:"monthly_limit_usd"`
-	LongContextPricingEnabled bool                          `json:"long_context_pricing_enabled"`
-	ModelPricing              []service.ChannelModelPricing `json:"model_pricing"`
+	Name                           string                        `json:"name" binding:"required"`
+	Description                    string                        `json:"description"`
+	I18n                           service.GroupI18n             `json:"i18n"` // 名称与描述的界面语言译文
+	Platform                       string                        `json:"platform" binding:"omitempty,group_platform"`
+	RateMultiplier                 float64                       `json:"rate_multiplier"`
+	IsExclusive                    bool                          `json:"is_exclusive"`
+	CheckinBalanceMode             string                        `json:"checkin_balance_mode" binding:"omitempty,oneof=off whitelist all"`
+	CheckinBalanceWhitelistUserIDs []int64                       `json:"checkin_balance_whitelist_user_ids"`
+	SubscriptionType               string                        `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
+	DailyLimitUSD                  optionalLimitField            `json:"daily_limit_usd"`
+	WeeklyLimitUSD                 optionalLimitField            `json:"weekly_limit_usd"`
+	MonthlyLimitUSD                optionalLimitField            `json:"monthly_limit_usd"`
+	LongContextPricingEnabled      bool                          `json:"long_context_pricing_enabled"`
+	ModelPricing                   []service.ChannelModelPricing `json:"model_pricing"`
 	// 图片生成计费配置（antigravity 和 gemini 平台使用，负数表示清除配置）
 	AllowImageGeneration            bool                          `json:"allow_image_generation"`
 	AllowBatchImageGeneration       bool                          `json:"allow_batch_image_generation"`
@@ -273,19 +275,21 @@ type CreateGroupRequest struct {
 
 // UpdateGroupRequest represents update group request
 type UpdateGroupRequest struct {
-	Name                      string                         `json:"name"`
-	Description               *string                        `json:"description"`
-	I18n                      *service.GroupI18n             `json:"i18n"` // 缺省不修改，传入则整体替换
-	Platform                  string                         `json:"platform" binding:"omitempty,group_platform"`
-	RateMultiplier            *float64                       `json:"rate_multiplier"`
-	IsExclusive               *bool                          `json:"is_exclusive"`
-	Status                    string                         `json:"status" binding:"omitempty,oneof=active inactive"`
-	SubscriptionType          string                         `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
-	DailyLimitUSD             optionalLimitField             `json:"daily_limit_usd"`
-	WeeklyLimitUSD            optionalLimitField             `json:"weekly_limit_usd"`
-	MonthlyLimitUSD           optionalLimitField             `json:"monthly_limit_usd"`
-	LongContextPricingEnabled *bool                          `json:"long_context_pricing_enabled"`
-	ModelPricing              *[]service.ChannelModelPricing `json:"model_pricing"`
+	Name                           string                         `json:"name"`
+	Description                    *string                        `json:"description"`
+	I18n                           *service.GroupI18n             `json:"i18n"` // 缺省不修改，传入则整体替换
+	Platform                       string                         `json:"platform" binding:"omitempty,group_platform"`
+	RateMultiplier                 *float64                       `json:"rate_multiplier"`
+	IsExclusive                    *bool                          `json:"is_exclusive"`
+	CheckinBalanceMode             *string                        `json:"checkin_balance_mode" binding:"omitempty,oneof=off whitelist all"`
+	CheckinBalanceWhitelistUserIDs *[]int64                       `json:"checkin_balance_whitelist_user_ids"`
+	Status                         string                         `json:"status" binding:"omitempty,oneof=active inactive"`
+	SubscriptionType               string                         `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
+	DailyLimitUSD                  optionalLimitField             `json:"daily_limit_usd"`
+	WeeklyLimitUSD                 optionalLimitField             `json:"weekly_limit_usd"`
+	MonthlyLimitUSD                optionalLimitField             `json:"monthly_limit_usd"`
+	LongContextPricingEnabled      *bool                          `json:"long_context_pricing_enabled"`
+	ModelPricing                   *[]service.ChannelModelPricing `json:"model_pricing"`
 	// 图片生成计费配置（antigravity 和 gemini 平台使用，负数表示清除配置）
 	AllowImageGeneration            *bool                         `json:"allow_image_generation"`
 	AllowBatchImageGeneration       *bool                         `json:"allow_batch_image_generation"`
@@ -699,6 +703,8 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		Platform:                        req.Platform,
 		RateMultiplier:                  req.RateMultiplier,
 		IsExclusive:                     req.IsExclusive,
+		CheckinBalanceMode:              req.CheckinBalanceMode,
+		CheckinBalanceWhitelistUserIDs:  req.CheckinBalanceWhitelistUserIDs,
 		SubscriptionType:                req.SubscriptionType,
 		DailyLimitUSD:                   req.DailyLimitUSD.ToServiceInput(),
 		WeeklyLimitUSD:                  req.WeeklyLimitUSD.ToServiceInput(),
@@ -854,6 +860,8 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		Platform:                        req.Platform,
 		RateMultiplier:                  req.RateMultiplier,
 		IsExclusive:                     req.IsExclusive,
+		CheckinBalanceMode:              req.CheckinBalanceMode,
+		CheckinBalanceWhitelistUserIDs:  req.CheckinBalanceWhitelistUserIDs,
 		Status:                          req.Status,
 		SubscriptionType:                req.SubscriptionType,
 		DailyLimitUSD:                   req.DailyLimitUSD.ToServiceInput(),

@@ -193,6 +193,7 @@ const (
 	RedeemTypeSubscription     = domain.RedeemTypeSubscription
 	RedeemTypeInvitation       = domain.RedeemTypeInvitation
 	RedeemTypeAffiliateBalance = "affiliate_balance"
+	RedeemTypeCheckinBalance   = "checkin_balance"
 )
 
 // PromoCode status constants
@@ -784,11 +785,18 @@ const (
 	SettingKeyOpenAIAllowClaudeCodeCodexPlugin = "openai_allow_claude_code_codex_plugin"
 
 	// 余额不足提醒
-	SettingKeyBalanceLowNotifyEnabled     = "balance_low_notify_enabled"      // 全局开关
-	SettingKeyBalanceLowNotifyThreshold   = "balance_low_notify_threshold"    // 默认阈值（USD）
-	SettingKeyBalanceLowNotifyRechargeURL = "balance_low_notify_recharge_url" // 充值页面 URL
-	SettingKeyCheckinEnabled              = "checkin_enabled"                 // 每日签到领余额开关
-	SettingKeyCheckinRewardAmount         = "checkin_reward_amount"           // 每日签到固定奖励金额（USD）
+	SettingKeyBalanceLowNotifyEnabled         = "balance_low_notify_enabled"          // 全局开关
+	SettingKeyBalanceLowNotifyThreshold       = "balance_low_notify_threshold"        // 默认阈值（USD）
+	SettingKeyBalanceLowNotifyRechargeURL     = "balance_low_notify_recharge_url"     // 充值页面 URL
+	SettingKeyCheckinEnabled                  = "checkin_enabled"                     // 每日签到领余额开关
+	SettingKeyCheckinRewardMode               = "checkin_reward_mode"                 // 签到奖励模式：fixed / random / increment
+	SettingKeyCheckinRewardAmount             = "checkin_reward_amount"               // 固定奖励金额/连续递增基础金额（USD）
+	SettingKeyCheckinRewardMinAmount          = "checkin_reward_min_amount"           // 随机模式最小奖励（USD）
+	SettingKeyCheckinRewardMaxAmount          = "checkin_reward_max_amount"           // 随机模式最大奖励（USD）
+	SettingKeyCheckinRewardIncrementAmount    = "checkin_reward_increment_amount"     // 连续递增模式每日增加额（USD）
+	SettingKeyCheckinRewardIncrementMaxAmount = "checkin_reward_increment_max_amount" // 连续递增模式奖励上限（USD）
+	SettingKeyCheckinEligibilityMode          = "checkin_eligibility_mode"            // 签到资格模式：all / rules
+	SettingKeyCheckinEligibilityRules         = "checkin_eligibility_rules"           // 签到资格规则组合（JSON 数组）
 
 	// 订阅到期提醒
 	SettingKeySubscriptionExpiryNotifyEnabled = "subscription_expiry_notify_enabled" // 订阅到期提醒全局开关，默认开启

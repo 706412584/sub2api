@@ -15,13 +15,14 @@ import (
 )
 
 const (
-	billingBalanceKeyPrefix   = "billing:balance:"
-	billingSubKeyPrefix       = "billing:sub:"
-	billingRateLimitKeyPrefix = "apikey:rate:"
-	subCacheInvalidateChannel = "subscription:cache:invalidate"
-	billingCacheTTL           = 5 * time.Minute
-	billingCacheJitter        = 30 * time.Second
-	rateLimitCacheTTL         = 7 * 24 * time.Hour // 7 days matches the longest window
+	billingBalanceKeyPrefix        = "billing:balance:"
+	billingCheckinBalanceKeyPrefix = "billing:checkin_balance:"
+	billingSubKeyPrefix            = "billing:sub:"
+	billingRateLimitKeyPrefix      = "apikey:rate:"
+	subCacheInvalidateChannel      = "subscription:cache:invalidate"
+	billingCacheTTL                = 5 * time.Minute
+	billingCacheJitter             = 30 * time.Second
+	rateLimitCacheTTL              = 7 * 24 * time.Hour // 7 days matches the longest window
 
 	// Rate limit window durations — must match service.RateLimitWindow* constants.
 	rateLimitWindow5h = 5 * time.Hour
@@ -42,6 +43,10 @@ func jitteredTTL() time.Duration {
 // billingBalanceKey generates the Redis key for user balance cache.
 func billingBalanceKey(userID int64) string {
 	return fmt.Sprintf("%s%d", billingBalanceKeyPrefix, userID)
+}
+
+func billingCheckinBalanceKey(userID int64) string {
+	return fmt.Sprintf("%s%d", billingCheckinBalanceKeyPrefix, userID)
 }
 
 // billingSubKey generates the Redis key for subscription cache.
@@ -171,6 +176,32 @@ func (c *billingCache) DeductUserBalance(ctx context.Context, userID int64, amou
 func (c *billingCache) InvalidateUserBalance(ctx context.Context, userID int64) error {
 	key := billingBalanceKey(userID)
 	return c.rdb.Del(ctx, key).Err()
+}
+
+func (c *billingCache) GetUserCheckinBalance(ctx context.Context, userID int64) (float64, error) {
+	val, err := c.rdb.Get(ctx, billingCheckinBalanceKey(userID)).Result()
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseFloat(val, 64)
+}
+
+func (c *billingCache) SetUserCheckinBalance(ctx context.Context, userID int64, balance float64) error {
+	return c.rdb.Set(ctx, billingCheckinBalanceKey(userID), balance, jitteredTTL()).Err()
+}
+
+func (c *billingCache) DeductUserCheckinBalance(ctx context.Context, userID int64, amount float64) error {
+	key := billingCheckinBalanceKey(userID)
+	_, err := deductBalanceScript.Run(ctx, c.rdb, []string{key}, amount, int(jitteredTTL().Seconds())).Result()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		log.Printf("Warning: deduct checkin balance cache failed for user %d: %v", userID, err)
+		return err
+	}
+	return nil
+}
+
+func (c *billingCache) InvalidateUserCheckinBalance(ctx context.Context, userID int64) error {
+	return c.rdb.Del(ctx, billingCheckinBalanceKey(userID)).Err()
 }
 
 func (c *billingCache) GetSubscriptionCache(ctx context.Context, userID, groupID int64) (*service.SubscriptionCacheData, error) {

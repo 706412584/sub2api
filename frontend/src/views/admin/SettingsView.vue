@@ -4180,20 +4180,214 @@
                   <span class="toggle-slider"></span>
                 </label>
               </div>
-              <div v-if="form.checkin_enabled">
-                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('checkin.adminRewardAmount') }}
-                </label>
-                <input
-                  v-model.number="form.checkin_reward_amount"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  class="input w-40"
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('checkin.adminRewardAmountHint') }}
-                </p>
+              <div v-if="form.checkin_enabled" class="space-y-4">
+                <div>
+                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t('checkin.adminRewardMode') }}
+                  </label>
+                  <Select
+                    v-model="form.checkin_reward_mode"
+                    :options="checkinRewardModeOptions"
+                    class="w-64"
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t('checkin.adminRewardModeHint') }}
+                  </p>
+                </div>
+                <div v-if="form.checkin_reward_mode !== 'random'">
+                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{
+                      form.checkin_reward_mode === 'increment'
+                        ? t('checkin.adminRewardBaseAmount')
+                        : t('checkin.adminRewardAmount')
+                    }}
+                  </label>
+                  <input
+                    v-model.number="form.checkin_reward_amount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="input w-40"
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{
+                      form.checkin_reward_mode === 'increment'
+                        ? t('checkin.adminRewardBaseAmountHint')
+                        : t('checkin.adminRewardAmountHint')
+                    }}
+                  </p>
+                </div>
+                <div
+                  v-if="form.checkin_reward_mode === 'random'"
+                  class="grid gap-4 sm:grid-cols-2"
+                >
+                  <div>
+                    <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      {{ t('checkin.adminRewardMinAmount') }}
+                    </label>
+                    <input
+                      v-model.number="form.checkin_reward_min_amount"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      class="input w-full"
+                    />
+                  </div>
+                  <div>
+                    <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      {{ t('checkin.adminRewardMaxAmount') }}
+                    </label>
+                    <input
+                      v-model.number="form.checkin_reward_max_amount"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      class="input w-full"
+                    />
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2">
+                    {{ t('checkin.adminRewardRandomHint') }}
+                  </p>
+                </div>
+                <div
+                  v-if="form.checkin_reward_mode === 'increment'"
+                  class="grid gap-4 sm:grid-cols-2"
+                >
+                  <div>
+                    <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      {{ t('checkin.adminRewardIncrementAmount') }}
+                    </label>
+                    <input
+                      v-model.number="form.checkin_reward_increment_amount"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      class="input w-full"
+                    />
+                  </div>
+                  <div>
+                    <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      {{ t('checkin.adminRewardIncrementMaxAmount') }}
+                    </label>
+                    <input
+                      v-model.number="form.checkin_reward_increment_max_amount"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      class="input w-full"
+                    />
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2">
+                    {{ t('checkin.adminRewardIncrementHint') }}
+                  </p>
+                </div>
+                <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
+                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t('checkin.adminEligibilityMode') }}
+                  </label>
+                  <Select
+                    v-model="form.checkin_eligibility_mode"
+                    :options="checkinEligibilityModeOptions"
+                    class="w-64"
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t('checkin.adminEligibilityModeHint') }}
+                  </p>
+                </div>
+                <div
+                  v-if="form.checkin_eligibility_mode === 'rules'"
+                  class="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-800/50"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p class="text-sm font-medium text-gray-900 dark:text-white">
+                        {{ t('checkin.adminRulesTitle') }}
+                      </p>
+                      <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        {{ t('checkin.adminRulesHint') }}
+                      </p>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="addCheckinRule">
+                      <Icon name="plus" size="sm" class="mr-1" />
+                      {{ t('checkin.adminAddRule') }}
+                    </button>
+                  </div>
+                  <p
+                    v-if="form.checkin_eligibility_rules.length === 0"
+                    class="rounded-md border border-dashed border-gray-300 px-3 py-4 text-center text-xs text-gray-500 dark:border-dark-600 dark:text-dark-400"
+                  >
+                    {{ t('checkin.adminNoRules') }}
+                  </p>
+                  <div
+                    v-for="(rule, ruleIndex) in form.checkin_eligibility_rules"
+                    :key="rule.id || ruleIndex"
+                    class="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-900"
+                  >
+                    <div class="flex flex-wrap items-center gap-3">
+                      <input
+                        v-model="rule.name"
+                        type="text"
+                        class="input min-w-48 flex-1"
+                        :placeholder="t('checkin.adminRuleNamePlaceholder')"
+                      />
+                      <label class="flex items-center gap-2 text-xs text-gray-600 dark:text-dark-300">
+                        <span>{{ t('checkin.adminRuleEnabled') }}</span>
+                        <span class="toggle">
+                          <input v-model="rule.enabled" type="checkbox" />
+                          <span class="toggle-slider"></span>
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        class="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
+                        :title="t('checkin.adminRemoveRule')"
+                        @click="removeCheckinRule(ruleIndex)"
+                      >
+                        <Icon name="trash" size="sm" />
+                      </button>
+                    </div>
+                    <div class="space-y-2">
+                      <div
+                        v-for="(condition, conditionIndex) in rule.conditions"
+                        :key="`${rule.id}-${conditionIndex}`"
+                        class="flex flex-wrap items-center gap-2"
+                      >
+                        <Select
+                          :model-value="condition.type"
+                          :options="checkinConditionOptions"
+                          class="w-48"
+                          @update:model-value="(value) => updateCheckinConditionType(condition, value)"
+                        />
+                        <span class="text-sm text-gray-500 dark:text-dark-400">≥</span>
+                        <input
+                          v-model.number="condition.value"
+                          type="number"
+                          min="0"
+                          step="1"
+                          class="input w-28"
+                        />
+                        <span class="text-xs text-gray-500 dark:text-dark-400">
+                          {{ checkinConditionUnit(condition.type) }}
+                        </span>
+                        <button
+                          type="button"
+                          class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-red-500 dark:hover:bg-dark-700"
+                          :title="t('checkin.adminRemoveCondition')"
+                          @click="removeCheckinCondition(rule, conditionIndex)"
+                        >
+                          <Icon name="x" size="sm" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        class="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+                        @click="addCheckinCondition(rule)"
+                      >
+                        + {{ t('checkin.adminAddCondition') }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -9900,6 +10094,10 @@ import type {
   WebSearchEmulationConfig,
   WebSearchProviderConfig,
   WebSearchTestResult,
+  CheckinConditionType,
+  CheckinEligibilityRuleCondition,
+  CheckinEligibilityRuleGroup,
+  CheckinRewardMode,
 } from "@/api/admin/settings";
 import type {
   AdminGroup,
@@ -11095,8 +11293,82 @@ const form = reactive<SettingsForm>({
   allow_user_view_error_requests: false,
   // Daily check-in reward
   checkin_enabled: false,
+  checkin_reward_mode: 'fixed' as CheckinRewardMode,
   checkin_reward_amount: 0,
+  checkin_reward_min_amount: 0.1,
+  checkin_reward_max_amount: 0.5,
+  checkin_reward_increment_amount: 0.1,
+  checkin_reward_increment_max_amount: 5,
+  checkin_eligibility_mode: 'rules',
+  checkin_eligibility_rules: [],
 });
+
+const checkinRewardModeOptions = computed<SelectOption[]>(() => [
+  { value: 'fixed', label: t('checkin.adminRewardModeFixed') },
+  { value: 'random', label: t('checkin.adminRewardModeRandom') },
+  { value: 'increment', label: t('checkin.adminRewardModeIncrement') },
+]);
+
+const checkinEligibilityModeOptions = computed<SelectOption[]>(() => [
+  { value: 'rules', label: t('checkin.adminEligibilityModeRules') },
+  { value: 'all', label: t('checkin.adminEligibilityModeAll') },
+]);
+
+const checkinConditionOptions = computed<SelectOption[]>(() => [
+  { value: 'paid_recharge_amount', label: t('checkin.conditionPaidRecharge') },
+  { value: 'effective_consumption_usd', label: t('checkin.conditionEffectiveConsumption') },
+  { value: 'account_age_hours', label: t('checkin.conditionAccountAge') },
+]);
+
+let checkinRuleSequence = 0;
+
+function createCheckinCondition(type: CheckinConditionType): CheckinEligibilityRuleCondition {
+  if (type === 'account_age_hours') return { type, value: 24 };
+  return { type, value: 10 };
+}
+
+function addCheckinRule() {
+  checkinRuleSequence += 1;
+  form.checkin_eligibility_rules.push({
+    id: `rule-${Date.now()}-${checkinRuleSequence}`,
+    name: '',
+    enabled: true,
+    conditions: [createCheckinCondition('paid_recharge_amount')],
+  });
+}
+
+function removeCheckinRule(index: number) {
+  form.checkin_eligibility_rules.splice(index, 1);
+}
+
+function addCheckinCondition(rule: CheckinEligibilityRuleGroup) {
+  const used = new Set((rule.conditions || []).map((condition) => condition.type));
+  const candidate = (['paid_recharge_amount', 'effective_consumption_usd', 'account_age_hours'] as CheckinConditionType[])
+    .find((type) => !used.has(type));
+  if (!candidate) return;
+  rule.conditions.push(createCheckinCondition(candidate));
+}
+
+function removeCheckinCondition(rule: CheckinEligibilityRuleGroup, index: number) {
+  rule.conditions.splice(index, 1);
+}
+
+function updateCheckinConditionType(
+  condition: CheckinEligibilityRuleCondition,
+  value: string | number | boolean | null | undefined,
+) {
+  const type = String(value ?? "") as CheckinConditionType;
+  if (condition.type === type) return;
+  const replacement = createCheckinCondition(type);
+  condition.type = replacement.type;
+  condition.value = replacement.value;
+}
+
+function checkinConditionUnit(type: CheckinConditionType): string {
+  return type === 'account_age_hours'
+    ? t('checkin.adminConditionHoursUnit')
+    : t('checkin.adminConditionUsdUnit');
+}
 
 // 人机验证 UI 状态：单卡片「总开关 + 服务商单选」，落库仍是三个独立
 // enabled 键（与上游一致），由下面的映射保证同一时间至多一家启用。
@@ -12164,6 +12436,12 @@ async function loadSettings() {
     form.channel_monitor_hide_user_ranking = Boolean(
       settings.channel_monitor_hide_user_ranking
     );
+    form.checkin_reward_mode =
+      settings.checkin_reward_mode === "random"
+        ? "random"
+        : settings.checkin_reward_mode === "increment"
+          ? "increment"
+          : "fixed";
     form.login_agreement_updated_at =
       settings.login_agreement_updated_at || "2026-03-31";
     form.login_agreement_documents =
@@ -12877,7 +13155,26 @@ async function saveSettings() {
       affiliate_enabled: form.affiliate_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,
       checkin_enabled: Boolean(form.checkin_enabled),
+      checkin_reward_mode: form.checkin_reward_mode,
       checkin_reward_amount: Number(form.checkin_reward_amount) || 0,
+      checkin_reward_min_amount: Number(form.checkin_reward_min_amount) || 0,
+      checkin_reward_max_amount: Number(form.checkin_reward_max_amount) || 0,
+      checkin_reward_increment_amount: Number(form.checkin_reward_increment_amount) || 0,
+      checkin_reward_increment_max_amount:
+        Number(form.checkin_reward_increment_max_amount) || 0,
+      checkin_eligibility_mode:
+        form.checkin_eligibility_mode === 'all' ? 'all' : 'rules',
+      checkin_eligibility_rules: (form.checkin_eligibility_rules || []).map(
+        (rule, index) => ({
+          id: rule.id || `rule-${index + 1}`,
+          name: (rule.name || '').trim(),
+          enabled: Boolean(rule.enabled),
+          conditions: (rule.conditions || []).map((condition) => ({
+            type: condition.type,
+            value: Number(condition.value) || 0,
+          })),
+        }),
+      ),
     };
 
     // 仅当 openai_fast_policy_settings 已成功从后端加载时才回写，

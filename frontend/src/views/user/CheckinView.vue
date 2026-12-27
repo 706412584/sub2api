@@ -34,6 +34,9 @@
                 <p class="mt-1 text-2xl font-bold">
                   {{ rewardAmountLabel }}
                 </p>
+                <p v-if="rewardModeHint" class="mt-1 text-xs text-emerald-50/90">
+                  {{ rewardModeHint }}
+                </p>
               </div>
             </div>
           </div>
@@ -44,6 +47,67 @@
               class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-300"
             >
               {{ errorMessage }}
+            </div>
+
+            <div
+              v-if="status && status.enabled === false"
+              class="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600 dark:border-dark-700 dark:bg-dark-800/70 dark:text-dark-300"
+            >
+              <p class="font-semibold">{{ t('checkin.disabledBadge') }}</p>
+              <p class="mt-1 text-xs opacity-90">{{ t('checkin.disabledHint') }}</p>
+            </div>
+            <div
+              v-else-if="status && eligible"
+              class="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-200"
+            >
+              <p class="font-semibold">{{ t('checkin.eligibleBadge') }}</p>
+              <p class="mt-1 text-xs opacity-90">
+                {{ eligibilitySourceLabel }} · {{ t('checkin.eligibleHint') }}
+              </p>
+            </div>
+            <div
+              v-else-if="status"
+              class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-200"
+            >
+              <p class="font-semibold">
+                {{ t('checkin.notEligibleBadge') }}<template v-if="eligibilitySourceLabel"> · {{ eligibilitySourceLabel }}</template>
+              </p>
+              <p class="mt-1 text-xs opacity-90">{{ t('checkin.notEligibleHint') }}</p>
+              <div v-if="ruleGroups.length > 0" class="mt-3 space-y-2">
+                <p class="text-xs font-semibold">{{ t('checkin.ruleProgressTitle') }}</p>
+                <div
+                  v-for="(rule, ruleIndex) in ruleGroups"
+                  :key="rule.id || ruleIndex"
+                  class="rounded-md bg-white/70 p-3 text-xs text-gray-700 ring-1 ring-amber-200/70 dark:bg-dark-900/60 dark:text-dark-200 dark:ring-amber-800/40"
+                >
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="font-medium">{{ rule.name || `#${ruleIndex + 1}` }}</span>
+                    <span
+                      :class="
+                        rule.matched
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-gray-500 dark:text-dark-400'
+                      "
+                    >
+                      {{ rule.matched ? t('checkin.ruleMatched') : t('checkin.ruleNotMatched') }}
+                    </span>
+                  </div>
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    <span
+                      v-for="(condition, conditionIndex) in rule.conditions"
+                      :key="conditionIndex"
+                      class="rounded px-2 py-1"
+                      :class="
+                        condition.met
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                          : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-300'
+                      "
+                    >
+                      {{ conditionDescription(condition) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -108,10 +172,29 @@
               </div>
             </div>
 
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="rounded-lg bg-gray-50 p-4 dark:bg-dark-800/70">
+                <p class="text-xs text-gray-500 dark:text-dark-400">
+                  {{ t('checkin.generalBalance') }}
+                </p>
+                <p class="mt-2 text-base font-semibold text-gray-900 dark:text-white">
+                  {{ formatAmount(status?.balance) }}
+                </p>
+              </div>
+              <div class="rounded-lg bg-emerald-50 p-4 dark:bg-emerald-900/20">
+                <p class="text-xs text-emerald-600 dark:text-emerald-300">
+                  {{ t('checkin.checkinBalance') }}
+                </p>
+                <p class="mt-2 text-base font-semibold text-emerald-700 dark:text-emerald-200">
+                  {{ formatAmount(status?.checkin_balance) }}
+                </p>
+              </div>
+            </div>
+
             <button
               type="button"
               class="btn btn-primary w-full py-3 text-base"
-              :disabled="submitting || checkedInToday"
+              :disabled="submitting || checkedInToday || !eligible"
               @click="handleCheckin"
             >
               <svg
@@ -140,7 +223,11 @@
                   ? t('checkin.submitting')
                   : checkedInToday
                     ? t('checkin.alreadyCheckedIn')
-                    : t('checkin.checkinButton')
+                    : status?.enabled === false
+                      ? t('checkin.disabledButton')
+                      : !eligible
+                        ? t('checkin.notEligibleButton')
+                        : t('checkin.checkinButton')
               }}
             </button>
 
@@ -149,8 +236,12 @@
               class="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-300"
             >
               <p class="font-medium">{{ lastResult.message || t('checkin.success') }}</p>
-              <p v-if="lastResult.new_balance !== undefined" class="mt-1">
-                {{ t('checkin.newBalance') }}: {{ formatAmount(lastResult.new_balance) }}
+              <p v-if="lastResult.awarded_amount !== undefined" class="mt-1">
+                {{ t('checkin.awardedThisTime', { amount: formatAmount(lastResult.awarded_amount) }) }}
+              </p>
+              <p v-if="lastResult.new_checkin_balance !== undefined" class="mt-1">
+                {{ t('checkin.newCheckinBalance') }}:
+                {{ formatAmount(lastResult.new_checkin_balance) }}
               </p>
             </div>
 
@@ -253,7 +344,12 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { checkinAPI } from '@/api/checkin'
-import type { CheckinRecord, CheckinResult, CheckinStatus } from '@/api/checkin'
+import type {
+  CheckinEligibilityConditionProgress,
+  CheckinRecord,
+  CheckinResult,
+  CheckinStatus,
+} from '@/api/checkin'
 import { useAppStore, useAuthStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -268,19 +364,74 @@ const lastResult = ref<CheckinResult | null>(null)
 const errorMessage = ref('')
 const currentMonth = ref(formatMonth(new Date()))
 
+const rewardMode = computed(
+  () =>
+    status.value?.reward_mode ??
+    appStore.cachedPublicSettings?.checkin_reward_mode ??
+    'fixed',
+)
 const rewardAmount = computed(
   () => status.value?.reward_amount ?? appStore.cachedPublicSettings?.checkin_reward_amount ?? 0,
 )
-const rewardAmountLabel = computed(() => {
-  const mode = status.value?.reward_mode ?? appStore.cachedPublicSettings?.checkin_reward_mode
-  if (mode !== 'random') return formatAmount(rewardAmount.value)
-  const minAmount =
-    status.value?.reward_min_amount ?? appStore.cachedPublicSettings?.checkin_reward_min_amount ?? 0
-  const maxAmount =
-    status.value?.reward_max_amount ?? appStore.cachedPublicSettings?.checkin_reward_max_amount ?? 0
-  return `${formatAmount(minAmount)} - ${formatAmount(maxAmount)}`
-})
+const rewardMinAmount = computed(
+  () =>
+    status.value?.reward_min_amount ??
+    appStore.cachedPublicSettings?.checkin_reward_min_amount ??
+    0,
+)
+const rewardMaxAmount = computed(
+  () =>
+    status.value?.reward_max_amount ??
+    appStore.cachedPublicSettings?.checkin_reward_max_amount ??
+    0,
+)
+const rewardIncrementAmount = computed(
+  () =>
+    status.value?.reward_increment_amount ??
+    appStore.cachedPublicSettings?.checkin_reward_increment_amount ??
+    0,
+)
+const rewardIncrementMaxAmount = computed(
+  () =>
+    status.value?.reward_increment_max_amount ??
+    appStore.cachedPublicSettings?.checkin_reward_increment_max_amount ??
+    0,
+)
 const checkedInToday = computed(() => status.value?.checked_in_today === true)
+const rewardPreviewAmount = computed(() => {
+  if (status.value?.reward_preview_amount !== undefined) {
+    return status.value.reward_preview_amount
+  }
+  if (checkedInToday.value && status.value?.record) {
+    return status.value.record.reward_amount
+  }
+  return undefined
+})
+const rewardAmountLabel = computed(() => {
+  if (rewardMode.value === 'random' && !checkedInToday.value) {
+    return `${formatAmount(rewardMinAmount.value)} - ${formatAmount(rewardMaxAmount.value)}`
+  }
+  if (rewardPreviewAmount.value !== undefined) {
+    return formatAmount(rewardPreviewAmount.value)
+  }
+  return formatAmount(rewardAmount.value)
+})
+const rewardModeHint = computed(() => {
+  if (rewardMode.value === 'random') return t('checkin.rewardRandomHint')
+  if (rewardMode.value === 'increment') {
+    return t('checkin.rewardIncrementHint', {
+      base: formatAmount(rewardAmount.value),
+      increment: formatAmount(rewardIncrementAmount.value),
+      max: formatAmount(rewardIncrementMaxAmount.value),
+    })
+  }
+  return ''
+})
+const eligible = computed(() => status.value?.eligible === true)
+const ruleGroups = computed(() => status.value?.eligibility?.rule_groups ?? [])
+const eligibilitySourceLabel = computed(() =>
+  eligibilitySourceText(status.value?.eligibility?.source),
+)
 const monthlyRecords = computed(() => status.value?.stats?.records ?? [])
 const monthRewardTotal = computed(() =>
   monthlyRecords.value.reduce((total, record) => total + recordReward(record), 0),
@@ -360,6 +511,51 @@ function formatAmount(value: number | undefined): string {
   return `$${amount.toFixed(2)}`
 }
 
+function eligibilitySourceText(source?: string): string {
+  switch (source) {
+    case 'manual_allow':
+      return t('checkin.sourceManualAllow')
+    case 'manual_deny':
+      return t('checkin.sourceManualDeny')
+    case 'all_users':
+      return t('checkin.sourceAllUsers')
+    case 'rule':
+      return t('checkin.sourceRule')
+    case 'disabled':
+      return t('checkin.sourceDisabled')
+    case 'ineligible':
+      return t('checkin.sourceIneligible')
+    default:
+      return ''
+  }
+}
+
+function conditionLabel(type: string): string {
+  switch (type) {
+    case 'account_age_hours':
+      return t('checkin.conditionAccountAge')
+    case 'paid_recharge_amount':
+      return t('checkin.conditionPaidRecharge')
+    case 'effective_consumption_usd':
+      return t('checkin.conditionEffectiveConsumption')
+    default:
+      return type
+  }
+}
+
+function formatConditionValue(condition: CheckinEligibilityConditionProgress, value: number): string {
+  const numeric = Number(value) || 0
+  if (condition.type === 'account_age_hours') {
+    const hours = Number.isInteger(numeric) ? String(numeric) : numeric.toFixed(1)
+    return `${hours} ${t('checkin.conditionHoursUnit')}`
+  }
+  return `$${numeric.toFixed(2)}`
+}
+
+function conditionDescription(condition: CheckinEligibilityConditionProgress): string {
+  return `${conditionLabel(condition.type)}: ${formatConditionValue(condition, condition.current)} / ${formatConditionValue(condition, condition.required)}`
+}
+
 function formatCompactAmount(value: number | undefined): string {
   const amount = Number(value) || 0
   return amount.toFixed(amount >= 10 ? 0 : 2)
@@ -436,7 +632,7 @@ async function loadStatus(): Promise<void> {
 }
 
 async function handleCheckin(): Promise<void> {
-  if (checkedInToday.value || submitting.value) return
+  if (checkedInToday.value || submitting.value || !eligible.value) return
   submitting.value = true
   errorMessage.value = ''
   try {

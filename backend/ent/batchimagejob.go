@@ -27,6 +27,8 @@ type BatchImageJob struct {
 	AccountID *int64 `json:"account_id,omitempty"`
 	// Provider holds the value of the "provider" field.
 	Provider string `json:"provider,omitempty"`
+	// CheckinBalanceAllowed holds the value of the "checkin_balance_allowed" field.
+	CheckinBalanceAllowed bool `json:"checkin_balance_allowed,omitempty"`
 	// Model holds the value of the "model" field.
 	Model string `json:"model,omitempty"`
 	// TaskName holds the value of the "task_name" field.
@@ -105,6 +107,8 @@ func (*BatchImageJob) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case batchimagejob.FieldCheckinBalanceAllowed:
+			values[i] = new(sql.NullBool)
 		case batchimagejob.FieldEstimatedCost, batchimagejob.FieldHoldAmount, batchimagejob.FieldActualCost:
 			values[i] = new(sql.NullFloat64)
 		case batchimagejob.FieldID, batchimagejob.FieldUserID, batchimagejob.FieldAPIKeyID, batchimagejob.FieldAccountID, batchimagejob.FieldItemCount, batchimagejob.FieldSuccessCount, batchimagejob.FieldFailCount, batchimagejob.FieldCancelledCount, batchimagejob.FieldRetryCount, batchimagejob.FieldVersion:
@@ -165,6 +169,12 @@ func (_m *BatchImageJob) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field provider", values[i])
 			} else if value.Valid {
 				_m.Provider = value.String
+			}
+		case batchimagejob.FieldCheckinBalanceAllowed:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field checkin_balance_allowed", values[i])
+			} else if value.Valid {
+				_m.CheckinBalanceAllowed = value.Bool
 			}
 		case batchimagejob.FieldModel:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -452,6 +462,9 @@ func (_m *BatchImageJob) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("provider=")
 	builder.WriteString(_m.Provider)
+	builder.WriteString(", ")
+	builder.WriteString("checkin_balance_allowed=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CheckinBalanceAllowed))
 	builder.WriteString(", ")
 	builder.WriteString("model=")
 	builder.WriteString(_m.Model)

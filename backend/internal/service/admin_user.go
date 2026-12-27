@@ -61,6 +61,7 @@ func (s *adminServiceImpl) ListUsers(ctx context.Context, page, pageSize int, fi
 			s.loadUserGroupRatesOneByOne(ctx, users)
 		}
 	}
+	s.enrichUsersWithCheckinEligibility(ctx, users)
 	return users, result.Total, nil
 }
 
@@ -98,7 +99,9 @@ func (s *adminServiceImpl) GetUser(ctx context.Context, id int64) (*User, error)
 			user.GroupRates = rates
 		}
 	}
-	return user, nil
+	enriched := []User{*user}
+	s.enrichUsersWithCheckinEligibility(ctx, enriched)
+	return &enriched[0], nil
 }
 
 func (s *adminServiceImpl) GetUserIncludeDeleted(ctx context.Context, id int64) (*User, error) {
@@ -300,6 +303,14 @@ func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *Upda
 	if input.RestrictPublicGroups != nil {
 		user.RestrictPublicGroups = *input.RestrictPublicGroups
 		fields.RestrictPublicGroups = true
+	}
+	if input.CheckinOverride != nil {
+		override, err := ValidateCheckinOverride(*input.CheckinOverride)
+		if err != nil {
+			return nil, infraerrors.BadRequest("INVALID_CHECKIN_OVERRIDE", err.Error())
+		}
+		user.CheckinOverride = override
+		fields.CheckinOverride = true
 	}
 
 	if err := s.userRepo.Update(ctx, user, fields); err != nil {
@@ -729,6 +740,17 @@ func (s *adminServiceImpl) GetUserBalanceHistory(ctx context.Context, userID int
 	if codeType == "" {
 		return s.getAllUserBalanceHistory(ctx, userID, params)
 	}
+	if codeType == RedeemTypeCheckinBalance {
+		codes, total, err := s.listCheckinLedgerHistory(ctx, userID, params)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		totalRecharged, err := s.redeemCodeRepo.SumPositiveBalanceByUser(ctx, userID)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return codes, total, totalRecharged, nil
+	}
 
 	codes, result, err := s.redeemCodeRepo.ListByUserPaginated(ctx, userID, params, codeType)
 	if err != nil {
@@ -757,13 +779,17 @@ func (s *adminServiceImpl) getAllUserBalanceHistory(ctx context.Context, userID 
 	if err != nil {
 		return nil, 0, 0, err
 	}
-	codes := mergeBalanceHistoryCodes(redeemCodes, affiliateCodes, params)
+	checkinCodes, checkinTotal, err := s.listCheckinLedgerForMerge(ctx, userID, needed)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	codes := mergeBalanceHistoryCodes(append(redeemCodes, checkinCodes...), affiliateCodes, params)
 
 	totalRecharged, err := s.redeemCodeRepo.SumPositiveBalanceByUser(ctx, userID)
 	if err != nil {
 		return nil, 0, 0, err
 	}
-	return codes, redeemTotal + affiliateTotal, totalRecharged, nil
+	return codes, redeemTotal + affiliateTotal + checkinTotal, totalRecharged, nil
 }
 
 func (s *adminServiceImpl) listRedeemBalanceHistoryForMerge(ctx context.Context, userID int64, needed int) ([]RedeemCode, int64, error) {

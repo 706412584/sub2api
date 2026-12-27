@@ -30,8 +30,11 @@ type Group struct {
 	PeakEnd            string
 	PeakRateMultiplier float64
 	IsExclusive        bool
-	Status             string
-	Hydrated           bool // indicates the group was loaded from a trusted repository source
+	CheckinBalanceMode string
+	// CheckinBalanceWhitelistUserIDs is loaded for admin group endpoints only.
+	CheckinBalanceWhitelistUserIDs []int64
+	Status                         string
+	Hydrated                       bool // indicates the group was loaded from a trusted repository source
 	// DuplicateOperationID is internal persistence metadata used only to recover
 	// an already committed one-click copy. It must never be mapped to API DTOs.
 	DuplicateOperationID string

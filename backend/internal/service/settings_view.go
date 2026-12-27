@@ -310,8 +310,15 @@ type SystemSettings struct {
 	BalanceLowNotifyRechargeURL string
 
 	// 每日签到领余额
-	CheckinEnabled      bool
-	CheckinRewardAmount float64
+	CheckinEnabled                  bool
+	CheckinRewardMode               string
+	CheckinRewardAmount             float64
+	CheckinRewardMinAmount          float64
+	CheckinRewardMaxAmount          float64
+	CheckinRewardIncrementAmount    float64
+	CheckinRewardIncrementMaxAmount float64
+	CheckinEligibilityMode          string
+	CheckinEligibilityRules         []CheckinEligibilityRuleGroup
 
 	// 订阅到期提醒
 	SubscriptionExpiryNotifyEnabled bool
@@ -333,6 +340,19 @@ type SystemSettings struct {
 type DefaultSubscriptionSetting struct {
 	GroupID      int64 `json:"group_id"`
 	ValidityDays int   `json:"validity_days"`
+}
+
+// CheckinSettings is the narrow settings view needed by check-in status/claim.
+type CheckinSettings struct {
+	Enabled                  bool
+	RewardMode               string
+	RewardAmount             float64
+	RewardMinAmount          float64
+	RewardMaxAmount          float64
+	RewardIncrementAmount    float64
+	RewardIncrementMaxAmount float64
+	EligibilityMode          string
+	EligibilityRules         []CheckinEligibilityRuleGroup
 }
 
 type PublicSettings struct {
@@ -399,8 +419,13 @@ type PublicSettings struct {
 	BalanceLowNotifyRechargeURL string
 
 	// 每日签到领余额
-	CheckinEnabled      bool    `json:"checkin_enabled"`
-	CheckinRewardAmount float64 `json:"checkin_reward_amount"`
+	CheckinEnabled                  bool    `json:"checkin_enabled"`
+	CheckinRewardMode               string  `json:"checkin_reward_mode"`
+	CheckinRewardAmount             float64 `json:"checkin_reward_amount"`
+	CheckinRewardMinAmount          float64 `json:"checkin_reward_min_amount"`
+	CheckinRewardMaxAmount          float64 `json:"checkin_reward_max_amount"`
+	CheckinRewardIncrementAmount    float64 `json:"checkin_reward_increment_amount"`
+	CheckinRewardIncrementMaxAmount float64 `json:"checkin_reward_increment_max_amount"`
 
 	// Channel Monitor feature
 	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`

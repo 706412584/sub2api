@@ -130,6 +130,34 @@ func (_c *UserCreate) SetNillableFrozenBalance(v *float64) *UserCreate {
 	return _c
 }
 
+// SetCheckinBalance sets the "checkin_balance" field.
+func (_c *UserCreate) SetCheckinBalance(v float64) *UserCreate {
+	_c.mutation.SetCheckinBalance(v)
+	return _c
+}
+
+// SetNillableCheckinBalance sets the "checkin_balance" field if the given value is not nil.
+func (_c *UserCreate) SetNillableCheckinBalance(v *float64) *UserCreate {
+	if v != nil {
+		_c.SetCheckinBalance(*v)
+	}
+	return _c
+}
+
+// SetCheckinOverride sets the "checkin_override" field.
+func (_c *UserCreate) SetCheckinOverride(v string) *UserCreate {
+	_c.mutation.SetCheckinOverride(v)
+	return _c
+}
+
+// SetNillableCheckinOverride sets the "checkin_override" field if the given value is not nil.
+func (_c *UserCreate) SetNillableCheckinOverride(v *string) *UserCreate {
+	if v != nil {
+		_c.SetCheckinOverride(*v)
+	}
+	return _c
+}
+
 // SetConcurrency sets the "concurrency" field.
 func (_c *UserCreate) SetConcurrency(v int) *UserCreate {
 	_c.mutation.SetConcurrency(v)
@@ -626,6 +654,14 @@ func (_c *UserCreate) defaults() error {
 		v := user.DefaultFrozenBalance
 		_c.mutation.SetFrozenBalance(v)
 	}
+	if _, ok := _c.mutation.CheckinBalance(); !ok {
+		v := user.DefaultCheckinBalance
+		_c.mutation.SetCheckinBalance(v)
+	}
+	if _, ok := _c.mutation.CheckinOverride(); !ok {
+		v := user.DefaultCheckinOverride
+		_c.mutation.SetCheckinOverride(v)
+	}
 	if _, ok := _c.mutation.Concurrency(); !ok {
 		v := user.DefaultConcurrency
 		_c.mutation.SetConcurrency(v)
@@ -714,6 +750,17 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.FrozenBalance(); !ok {
 		return &ValidationError{Name: "frozen_balance", err: errors.New(`ent: missing required field "User.frozen_balance"`)}
+	}
+	if _, ok := _c.mutation.CheckinBalance(); !ok {
+		return &ValidationError{Name: "checkin_balance", err: errors.New(`ent: missing required field "User.checkin_balance"`)}
+	}
+	if _, ok := _c.mutation.CheckinOverride(); !ok {
+		return &ValidationError{Name: "checkin_override", err: errors.New(`ent: missing required field "User.checkin_override"`)}
+	}
+	if v, ok := _c.mutation.CheckinOverride(); ok {
+		if err := user.CheckinOverrideValidator(v); err != nil {
+			return &ValidationError{Name: "checkin_override", err: fmt.Errorf(`ent: validator failed for field "User.checkin_override": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.Concurrency(); !ok {
 		return &ValidationError{Name: "concurrency", err: errors.New(`ent: missing required field "User.concurrency"`)}
@@ -824,6 +871,14 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.FrozenBalance(); ok {
 		_spec.SetField(user.FieldFrozenBalance, field.TypeFloat64, value)
 		_node.FrozenBalance = value
+	}
+	if value, ok := _c.mutation.CheckinBalance(); ok {
+		_spec.SetField(user.FieldCheckinBalance, field.TypeFloat64, value)
+		_node.CheckinBalance = value
+	}
+	if value, ok := _c.mutation.CheckinOverride(); ok {
+		_spec.SetField(user.FieldCheckinOverride, field.TypeString, value)
+		_node.CheckinOverride = value
 	}
 	if value, ok := _c.mutation.Concurrency(); ok {
 		_spec.SetField(user.FieldConcurrency, field.TypeInt, value)
@@ -1259,6 +1314,36 @@ func (u *UserUpsert) AddFrozenBalance(v float64) *UserUpsert {
 	return u
 }
 
+// SetCheckinBalance sets the "checkin_balance" field.
+func (u *UserUpsert) SetCheckinBalance(v float64) *UserUpsert {
+	u.Set(user.FieldCheckinBalance, v)
+	return u
+}
+
+// UpdateCheckinBalance sets the "checkin_balance" field to the value that was provided on create.
+func (u *UserUpsert) UpdateCheckinBalance() *UserUpsert {
+	u.SetExcluded(user.FieldCheckinBalance)
+	return u
+}
+
+// AddCheckinBalance adds v to the "checkin_balance" field.
+func (u *UserUpsert) AddCheckinBalance(v float64) *UserUpsert {
+	u.Add(user.FieldCheckinBalance, v)
+	return u
+}
+
+// SetCheckinOverride sets the "checkin_override" field.
+func (u *UserUpsert) SetCheckinOverride(v string) *UserUpsert {
+	u.Set(user.FieldCheckinOverride, v)
+	return u
+}
+
+// UpdateCheckinOverride sets the "checkin_override" field to the value that was provided on create.
+func (u *UserUpsert) UpdateCheckinOverride() *UserUpsert {
+	u.SetExcluded(user.FieldCheckinOverride)
+	return u
+}
+
 // SetConcurrency sets the "concurrency" field.
 func (u *UserUpsert) SetConcurrency(v int) *UserUpsert {
 	u.Set(user.FieldConcurrency, v)
@@ -1678,6 +1763,41 @@ func (u *UserUpsertOne) AddFrozenBalance(v float64) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateFrozenBalance() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFrozenBalance()
+	})
+}
+
+// SetCheckinBalance sets the "checkin_balance" field.
+func (u *UserUpsertOne) SetCheckinBalance(v float64) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinBalance(v)
+	})
+}
+
+// AddCheckinBalance adds v to the "checkin_balance" field.
+func (u *UserUpsertOne) AddCheckinBalance(v float64) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCheckinBalance(v)
+	})
+}
+
+// UpdateCheckinBalance sets the "checkin_balance" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateCheckinBalance() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinBalance()
+	})
+}
+
+// SetCheckinOverride sets the "checkin_override" field.
+func (u *UserUpsertOne) SetCheckinOverride(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinOverride(v)
+	})
+}
+
+// UpdateCheckinOverride sets the "checkin_override" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateCheckinOverride() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinOverride()
 	})
 }
 
@@ -2309,6 +2429,41 @@ func (u *UserUpsertBulk) AddFrozenBalance(v float64) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateFrozenBalance() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFrozenBalance()
+	})
+}
+
+// SetCheckinBalance sets the "checkin_balance" field.
+func (u *UserUpsertBulk) SetCheckinBalance(v float64) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinBalance(v)
+	})
+}
+
+// AddCheckinBalance adds v to the "checkin_balance" field.
+func (u *UserUpsertBulk) AddCheckinBalance(v float64) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCheckinBalance(v)
+	})
+}
+
+// UpdateCheckinBalance sets the "checkin_balance" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateCheckinBalance() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinBalance()
+	})
+}
+
+// SetCheckinOverride sets the "checkin_override" field.
+func (u *UserUpsertBulk) SetCheckinOverride(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinOverride(v)
+	})
+}
+
+// UpdateCheckinOverride sets the "checkin_override" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateCheckinOverride() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinOverride()
 	})
 }
 

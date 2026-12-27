@@ -324,6 +324,28 @@ export async function getUserBalanceHistory(
   return data
 }
 
+export type CheckinOverride = 'inherit' | 'allow' | 'deny'
+
+/** Batch set check-in eligibility override for selected users. */
+export async function batchSetCheckinOverride(
+  userIds: number[],
+  override: CheckinOverride
+): Promise<{ affected: number }> {
+  const { data } = await apiClient.post<{ affected: number }>(
+    '/admin/users/batch-checkin-override',
+    { user_ids: userIds, override }
+  )
+  return data
+}
+
+/** Clear a user's dedicated check-in balance. */
+export async function resetCheckinBalance(id: number): Promise<AdminUser> {
+  const { data } = await apiClient.post<AdminUser>(
+    `/admin/users/${id}/checkin-balance/reset`
+  )
+  return data
+}
+
 /**
  * Replace user's exclusive group
  * @param userId - User ID
@@ -441,6 +463,8 @@ export const usersAPI = {
   batchUpdateLimits,
   findBlacklistedEmailUsers,
   batchDisable,
+  batchSetCheckinOverride,
+  resetCheckinBalance,
   toggleStatus,
   getUserApiKeys,
   getUserUsageStats,

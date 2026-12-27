@@ -114,6 +114,8 @@ type UserUpdateFields struct {
 	AllowedGroups bool
 	// RestrictPublicGroups 覆盖 restrict_public_groups 列。
 	RestrictPublicGroups bool
+	// CheckinOverride 覆盖 checkin_override 列（inherit/allow/deny）。
+	CheckinOverride bool
 }
 
 // BalanceChange 记录一次余额变更前后的值。

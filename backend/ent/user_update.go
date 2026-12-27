@@ -150,6 +150,41 @@ func (_u *UserUpdate) AddFrozenBalance(v float64) *UserUpdate {
 	return _u
 }
 
+// SetCheckinBalance sets the "checkin_balance" field.
+func (_u *UserUpdate) SetCheckinBalance(v float64) *UserUpdate {
+	_u.mutation.ResetCheckinBalance()
+	_u.mutation.SetCheckinBalance(v)
+	return _u
+}
+
+// SetNillableCheckinBalance sets the "checkin_balance" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableCheckinBalance(v *float64) *UserUpdate {
+	if v != nil {
+		_u.SetCheckinBalance(*v)
+	}
+	return _u
+}
+
+// AddCheckinBalance adds value to the "checkin_balance" field.
+func (_u *UserUpdate) AddCheckinBalance(v float64) *UserUpdate {
+	_u.mutation.AddCheckinBalance(v)
+	return _u
+}
+
+// SetCheckinOverride sets the "checkin_override" field.
+func (_u *UserUpdate) SetCheckinOverride(v string) *UserUpdate {
+	_u.mutation.SetCheckinOverride(v)
+	return _u
+}
+
+// SetNillableCheckinOverride sets the "checkin_override" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableCheckinOverride(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetCheckinOverride(*v)
+	}
+	return _u
+}
+
 // SetConcurrency sets the "concurrency" field.
 func (_u *UserUpdate) SetConcurrency(v int) *UserUpdate {
 	_u.mutation.ResetConcurrency()
@@ -978,6 +1013,11 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "role", err: fmt.Errorf(`ent: validator failed for field "User.role": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.CheckinOverride(); ok {
+		if err := user.CheckinOverrideValidator(v); err != nil {
+			return &ValidationError{Name: "checkin_override", err: fmt.Errorf(`ent: validator failed for field "User.checkin_override": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := user.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "User.status": %w`, err)}
@@ -1037,6 +1077,15 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedFrozenBalance(); ok {
 		_spec.AddField(user.FieldFrozenBalance, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.CheckinBalance(); ok {
+		_spec.SetField(user.FieldCheckinBalance, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedCheckinBalance(); ok {
+		_spec.AddField(user.FieldCheckinBalance, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.CheckinOverride(); ok {
+		_spec.SetField(user.FieldCheckinOverride, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Concurrency(); ok {
 		_spec.SetField(user.FieldConcurrency, field.TypeInt, value)
@@ -1840,6 +1889,41 @@ func (_u *UserUpdateOne) SetNillableFrozenBalance(v *float64) *UserUpdateOne {
 // AddFrozenBalance adds value to the "frozen_balance" field.
 func (_u *UserUpdateOne) AddFrozenBalance(v float64) *UserUpdateOne {
 	_u.mutation.AddFrozenBalance(v)
+	return _u
+}
+
+// SetCheckinBalance sets the "checkin_balance" field.
+func (_u *UserUpdateOne) SetCheckinBalance(v float64) *UserUpdateOne {
+	_u.mutation.ResetCheckinBalance()
+	_u.mutation.SetCheckinBalance(v)
+	return _u
+}
+
+// SetNillableCheckinBalance sets the "checkin_balance" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableCheckinBalance(v *float64) *UserUpdateOne {
+	if v != nil {
+		_u.SetCheckinBalance(*v)
+	}
+	return _u
+}
+
+// AddCheckinBalance adds value to the "checkin_balance" field.
+func (_u *UserUpdateOne) AddCheckinBalance(v float64) *UserUpdateOne {
+	_u.mutation.AddCheckinBalance(v)
+	return _u
+}
+
+// SetCheckinOverride sets the "checkin_override" field.
+func (_u *UserUpdateOne) SetCheckinOverride(v string) *UserUpdateOne {
+	_u.mutation.SetCheckinOverride(v)
+	return _u
+}
+
+// SetNillableCheckinOverride sets the "checkin_override" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableCheckinOverride(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetCheckinOverride(*v)
+	}
 	return _u
 }
 
@@ -2684,6 +2768,11 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "role", err: fmt.Errorf(`ent: validator failed for field "User.role": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.CheckinOverride(); ok {
+		if err := user.CheckinOverrideValidator(v); err != nil {
+			return &ValidationError{Name: "checkin_override", err: fmt.Errorf(`ent: validator failed for field "User.checkin_override": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := user.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "User.status": %w`, err)}
@@ -2760,6 +2849,15 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.AddedFrozenBalance(); ok {
 		_spec.AddField(user.FieldFrozenBalance, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.CheckinBalance(); ok {
+		_spec.SetField(user.FieldCheckinBalance, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedCheckinBalance(); ok {
+		_spec.AddField(user.FieldCheckinBalance, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.CheckinOverride(); ok {
+		_spec.SetField(user.FieldCheckinOverride, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Concurrency(); ok {
 		_spec.SetField(user.FieldConcurrency, field.TypeInt, value)

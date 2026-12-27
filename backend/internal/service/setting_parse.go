@@ -967,8 +967,27 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	result.BalanceLowNotifyRechargeURL = settings[SettingKeyBalanceLowNotifyRechargeURL]
 	result.SubscriptionExpiryNotifyEnabled = !isFalseSettingValue(settings[SettingKeySubscriptionExpiryNotifyEnabled])
 	result.CheckinEnabled = settings[SettingKeyCheckinEnabled] == "true"
+	result.CheckinRewardMode = NormalizeCheckinRewardMode(settings[SettingKeyCheckinRewardMode])
 	if v, err := strconv.ParseFloat(settings[SettingKeyCheckinRewardAmount], 64); err == nil && v >= 0 {
 		result.CheckinRewardAmount = v
+	}
+	result.CheckinRewardMinAmount = parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardMinAmount])
+	result.CheckinRewardMaxAmount = parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardMaxAmount])
+	result.CheckinRewardIncrementAmount = parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardIncrementAmount])
+	result.CheckinRewardIncrementMaxAmount = parseNonNegativeFloatSetting(settings[SettingKeyCheckinRewardIncrementMaxAmount])
+	result.CheckinEligibilityMode = NormalizeCheckinEligibilityMode(settings[SettingKeyCheckinEligibilityMode])
+	if raw := strings.TrimSpace(settings[SettingKeyCheckinEligibilityRules]); raw != "" {
+		rules, err := ParseCheckinEligibilityRules(raw)
+		if err != nil {
+			// Match runtime GetCheckinSettings: invalid stored rules degrade to
+			// manual-grant-only instead of silently showing default rules.
+			slog.Warn("[Setting] parseSettings: parse checkin_eligibility_rules failed; manual grants only", "error", err)
+			result.CheckinEligibilityRules = []CheckinEligibilityRuleGroup{}
+		} else {
+			result.CheckinEligibilityRules = rules
+		}
+	} else {
+		result.CheckinEligibilityRules = DefaultCheckinEligibilityRules()
 	}
 
 	// 账号限额通知

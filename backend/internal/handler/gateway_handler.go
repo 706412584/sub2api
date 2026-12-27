@@ -1946,6 +1946,16 @@ func cloneAPIKeyWithGroup(apiKey *service.APIKey, group *service.Group) *service
 		return apiKey
 	}
 	cloned := *apiKey
+	if apiKey.User != nil {
+		userCopy := *apiKey.User
+		if apiKey.GroupID == nil || *apiKey.GroupID != group.ID {
+			// Check-in balance permission is derived from the authenticated group
+			// (mode + whitelist). When switching groups (fallback/composite), fail
+			// closed instead of inheriting the original group's permission.
+			userCopy.CheckinBalanceAllowed = false
+		}
+		cloned.User = &userCopy
+	}
 	groupID := group.ID
 	cloned.GroupID = &groupID
 	cloned.Group = group

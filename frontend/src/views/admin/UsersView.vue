@@ -252,6 +252,30 @@
               {{ t('admin.users.bulkLimits.action', { count: selectedCount }) }}
             </button>
 
+            <template v-if="selectedCount > 0">
+              <button
+                class="btn btn-secondary flex-1 md:flex-initial"
+                :disabled="bulkCheckinUpdating"
+                @click="handleBulkCheckinOverride('allow')"
+              >
+                {{ t('checkin.bulkAllow') }}
+              </button>
+              <button
+                class="btn btn-secondary flex-1 md:flex-initial"
+                :disabled="bulkCheckinUpdating"
+                @click="handleBulkCheckinOverride('deny')"
+              >
+                {{ t('checkin.bulkDeny') }}
+              </button>
+              <button
+                class="btn btn-secondary flex-1 md:flex-initial"
+                :disabled="bulkCheckinUpdating"
+                @click="handleBulkCheckinOverride('inherit')"
+              >
+                {{ t('checkin.bulkInherit') }}
+              </button>
+            </template>
+
             <button
               v-if="selectedCount > 0"
               class="btn btn-danger flex-1 md:flex-initial"
@@ -455,6 +479,30 @@
                 {{ t('admin.users.deposit') }}
               </button>
             </div>
+          </template>
+
+          <template #cell-checkin_balance="{ value }">
+            <span class="font-medium text-emerald-600 dark:text-emerald-400">
+              ${{ (Number(value) || 0).toFixed(2) }}
+            </span>
+          </template>
+
+          <template #cell-checkin_eligibility="{ row }">
+            <span
+              class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
+              :class="checkinEligibilityClass(row)"
+              :title="checkinEligibilityTooltip(row)"
+            >
+              {{ checkinEligibilityLabel(row) }}
+            </span>
+          </template>
+
+          <template #cell-paid_recharge_total="{ value }">
+            <span class="text-gray-700 dark:text-dark-300">${{ (Number(value) || 0).toFixed(2) }}</span>
+          </template>
+
+          <template #cell-effective_consumption_total="{ value }">
+            <span class="text-gray-700 dark:text-dark-300">${{ (Number(value) || 0).toFixed(2) }}</span>
           </template>
 
           <template #cell-balance_platform_quota="{ row }">
@@ -743,6 +791,38 @@
 
               <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
 
+              <!-- Check-in eligibility overrides -->
+              <button
+                @click="handleCheckinOverride(user, 'allow'); closeActionMenu()"
+                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+              >
+                <Icon name="checkCircle" size="sm" class="text-emerald-500" :stroke-width="2" />
+                {{ t('checkin.actionAllow') }}
+              </button>
+              <button
+                @click="handleCheckinOverride(user, 'deny'); closeActionMenu()"
+                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+              >
+                <Icon name="ban" size="sm" class="text-red-500" :stroke-width="2" />
+                {{ t('checkin.actionDeny') }}
+              </button>
+              <button
+                @click="handleCheckinOverride(user, 'inherit'); closeActionMenu()"
+                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+              >
+                <Icon name="refresh" size="sm" class="text-gray-400" :stroke-width="2" />
+                {{ t('checkin.actionInherit') }}
+              </button>
+              <button
+                @click="handleResetCheckinBalance(user); closeActionMenu()"
+                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20"
+              >
+                <Icon name="trash" size="sm" :stroke-width="2" />
+                {{ t('checkin.actionResetBalance') }}
+              </button>
+
+              <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
+
               <!-- Delete (not for admin) -->
               <button
                 v-if="user.role !== 'admin'"
@@ -759,6 +839,15 @@
     </Teleport>
 
     <ConfirmDialog :show="showDeleteDialog" :title="t('admin.users.deleteUser')" :message="t('admin.users.deleteConfirm', { email: deletingUser?.email })" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
+    <ConfirmDialog
+      :show="showResetCheckinDialog"
+      :title="t('checkin.resetTitle')"
+      :message="t('checkin.resetConfirm', { email: resetCheckinUser?.email || '' })"
+      :confirm-text="t('checkin.actionResetBalance')"
+      danger
+      @confirm="confirmResetCheckinBalance"
+      @cancel="closeResetCheckinDialog"
+    />
     <ConfirmDialog
       :show="bulkDeleteIds.length > 0"
       :title="t('admin.users.bulkDelete.title')"
@@ -798,6 +887,7 @@ import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useTableSelection } from '@/composables/useTableSelection'
 import { formatDateTime } from '@/utils/format'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
@@ -891,6 +981,10 @@ const allColumns = computed<Column[]>(() => [
   { key: 'groups', label: t('admin.users.columns.groups'), sortable: false },
   { key: 'subscriptions', label: t('admin.users.columns.subscriptions'), sortable: false },
   { key: 'balance', label: t('admin.users.columns.balance'), sortable: true },
+  { key: 'checkin_balance', label: t('checkin.columnCheckinBalance'), sortable: false },
+  { key: 'checkin_eligibility', label: t('checkin.columnCheckinEligibility'), sortable: false },
+  { key: 'paid_recharge_total', label: t('checkin.columnPaidRecharge'), sortable: false },
+  { key: 'effective_consumption_total', label: t('checkin.columnEffectiveConsumption'), sortable: false },
   { key: 'balance_platform_quota', label: t('admin.users.columns.balancePlatformQuota'), sortable: false },
   { key: 'usage', label: t('admin.users.columns.usage'), sortable: false },
   { key: 'usage_anthropic', label: t('admin.users.columns.usageAnthropic'), sortable: false },
@@ -918,7 +1012,7 @@ const hiddenColumns = reactive<Set<string>>(new Set())
 const DEFAULT_HIDDEN_COLUMNS = [
   'notes', 'groups', 'subscriptions', 'usage', 'concurrency',
   'usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity',
-  'balance_platform_quota'
+  'balance_platform_quota', 'paid_recharge_total', 'effective_consumption_total'
 ]
 const REMOVED_COLUMNS = new Set(['last_login_at'])
 // 强制可见列：加载时会被强制移出 hiddenColumns，并在列设置 UI 上 disabled。
@@ -931,10 +1025,11 @@ const HIDDEN_COLUMNS_KEY = 'user-hidden-columns'
 // 并在 VERSION_NEW_HIDDEN_COLUMNS 中登记该版本新增的 key。
 // 这样老用户升级后这些新列会被自动隐藏一次，而不会影响他们对其它老列的偏好。
 const COLUMN_SETTINGS_VERSION_KEY = 'user-column-settings-version'
-const COLUMN_SETTINGS_VERSION = 3
+const COLUMN_SETTINGS_VERSION = 4
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity'],
-  3: ['balance_platform_quota']
+  3: ['balance_platform_quota'],
+  4: ['paid_recharge_total', 'effective_consumption_total']
 }
 
 // Load saved column settings
@@ -1523,6 +1618,45 @@ const balanceOperation = ref<'add' | 'subtract'>('add')
 const showBalanceHistoryModal = ref(false)
 const balanceHistoryUser = ref<AdminUser | null>(null)
 
+// Check-in balance / eligibility state
+const bulkCheckinUpdating = ref(false)
+const showResetCheckinDialog = ref(false)
+const resetCheckinUser = ref<AdminUser | null>(null)
+
+const checkinEligibilityLabel = (user: AdminUser): string => {
+  switch (user.checkin_eligibility_source) {
+    case 'manual_allow':
+      return t('checkin.sourceManualAllow')
+    case 'manual_deny':
+      return t('checkin.sourceManualDeny')
+    case 'all_users':
+      return t('checkin.sourceAllUsers')
+    case 'rule':
+      return t('checkin.sourceRule')
+    case 'disabled':
+      return t('checkin.sourceDisabled')
+    default:
+      return user.checkin_eligible ? t('checkin.eligibleBadge') : t('checkin.sourceIneligible')
+  }
+}
+
+const checkinEligibilityClass = (user: AdminUser): string => {
+  if (user.checkin_eligible) {
+    return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+  }
+  if (user.checkin_eligibility_source === 'manual_deny' || user.checkin_eligibility_source === 'disabled') {
+    return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+  }
+  return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-300'
+}
+
+const checkinEligibilityTooltip = (user: AdminUser): string =>
+  t('checkin.eligibilityTooltip', {
+    source: checkinEligibilityLabel(user),
+    recharge: (Number(user.paid_recharge_total) || 0).toFixed(2),
+    consumption: (Number(user.effective_consumption_total) || 0).toFixed(2),
+  })
+
 // 计算剩余天数
 const getDaysRemaining = (expiresAt: string): number => {
   const now = new Date()
@@ -1844,6 +1978,54 @@ const handleDepositFromHistory = () => {
 const handleWithdrawFromHistory = () => {
   if (balanceHistoryUser.value) {
     handleWithdraw(balanceHistoryUser.value)
+  }
+}
+
+const handleCheckinOverride = async (user: AdminUser, override: 'inherit' | 'allow' | 'deny') => {
+  try {
+    await adminAPI.users.batchSetCheckinOverride([user.id], override)
+    appStore.showSuccess(t('checkin.overrideSuccess'))
+    await loadUsers()
+  } catch (error) {
+    appStore.showError(extractApiErrorMessage(error, t('checkin.overrideFailed')))
+  }
+}
+
+const handleBulkCheckinOverride = async (override: 'inherit' | 'allow' | 'deny') => {
+  if (selectedIds.value.length === 0 || bulkCheckinUpdating.value) return
+  bulkCheckinUpdating.value = true
+  try {
+    await adminAPI.users.batchSetCheckinOverride([...selectedIds.value], override)
+    appStore.showSuccess(t('checkin.overrideSuccess'))
+    clearSelection()
+    await loadUsers()
+  } catch (error) {
+    appStore.showError(extractApiErrorMessage(error, t('checkin.overrideFailed')))
+  } finally {
+    bulkCheckinUpdating.value = false
+  }
+}
+
+const handleResetCheckinBalance = (user: AdminUser) => {
+  resetCheckinUser.value = user
+  showResetCheckinDialog.value = true
+}
+
+const closeResetCheckinDialog = () => {
+  showResetCheckinDialog.value = false
+  resetCheckinUser.value = null
+}
+
+const confirmResetCheckinBalance = async () => {
+  const user = resetCheckinUser.value
+  if (!user) return
+  try {
+    await adminAPI.users.resetCheckinBalance(user.id)
+    appStore.showSuccess(t('checkin.resetSuccess'))
+    closeResetCheckinDialog()
+    await loadUsers()
+  } catch (error) {
+    appStore.showError(extractApiErrorMessage(error, t('checkin.resetFailed')))
   }
 }
 

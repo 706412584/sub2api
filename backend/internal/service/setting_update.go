@@ -532,12 +532,51 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	updates[SettingKeyBalanceLowNotifyEnabled] = strconv.FormatBool(settings.BalanceLowNotifyEnabled)
 	updates[SettingKeyBalanceLowNotifyThreshold] = strconv.FormatFloat(settings.BalanceLowNotifyThreshold, 'f', 8, 64)
 	updates[SettingKeyBalanceLowNotifyRechargeURL] = settings.BalanceLowNotifyRechargeURL
-	if math.IsNaN(settings.CheckinRewardAmount) || math.IsInf(settings.CheckinRewardAmount, 0) || settings.CheckinRewardAmount < 0 {
-		settings.CheckinRewardAmount = 0
+	rewardMode, err := ValidateCheckinRewardMode(settings.CheckinRewardMode)
+	if err != nil {
+		return nil, infraerrors.BadRequest("INVALID_CHECKIN_REWARD_MODE", err.Error())
 	}
-	settings.CheckinRewardAmount = math.Round(settings.CheckinRewardAmount*100) / 100
+	settings.CheckinRewardMode = rewardMode
+	settings.CheckinRewardAmount = normalizeCheckinRewardSettingAmount(settings.CheckinRewardAmount)
+	settings.CheckinRewardMinAmount = normalizeCheckinRewardSettingAmount(settings.CheckinRewardMinAmount)
+	settings.CheckinRewardMaxAmount = normalizeCheckinRewardSettingAmount(settings.CheckinRewardMaxAmount)
+	settings.CheckinRewardIncrementAmount = normalizeCheckinRewardSettingAmount(settings.CheckinRewardIncrementAmount)
+	settings.CheckinRewardIncrementMaxAmount = normalizeCheckinRewardSettingAmount(settings.CheckinRewardIncrementMaxAmount)
+	if err := validateCheckinRewardSettingAmounts(
+		rewardMode,
+		settings.CheckinRewardAmount,
+		settings.CheckinRewardMinAmount,
+		settings.CheckinRewardMaxAmount,
+		settings.CheckinRewardIncrementAmount,
+		settings.CheckinRewardIncrementMaxAmount,
+	); err != nil {
+		return nil, infraerrors.BadRequest("INVALID_CHECKIN_REWARD_AMOUNT", err.Error())
+	}
 	updates[SettingKeyCheckinEnabled] = strconv.FormatBool(settings.CheckinEnabled)
+	updates[SettingKeyCheckinRewardMode] = rewardMode
 	updates[SettingKeyCheckinRewardAmount] = strconv.FormatFloat(settings.CheckinRewardAmount, 'f', 8, 64)
+	updates[SettingKeyCheckinRewardMinAmount] = strconv.FormatFloat(settings.CheckinRewardMinAmount, 'f', 8, 64)
+	updates[SettingKeyCheckinRewardMaxAmount] = strconv.FormatFloat(settings.CheckinRewardMaxAmount, 'f', 8, 64)
+	updates[SettingKeyCheckinRewardIncrementAmount] = strconv.FormatFloat(settings.CheckinRewardIncrementAmount, 'f', 8, 64)
+	updates[SettingKeyCheckinRewardIncrementMaxAmount] = strconv.FormatFloat(settings.CheckinRewardIncrementMaxAmount, 'f', 8, 64)
+	eligibilityModeRaw := strings.TrimSpace(settings.CheckinEligibilityMode)
+	if eligibilityModeRaw == "" {
+		eligibilityModeRaw = CheckinEligibilityModeRules
+	}
+	eligibilityMode, err := ValidateCheckinEligibilityMode(eligibilityModeRaw)
+	if err != nil {
+		return nil, infraerrors.BadRequest("INVALID_CHECKIN_ELIGIBILITY_MODE", err.Error())
+	}
+	eligibilityRules := settings.CheckinEligibilityRules
+	if eligibilityRules == nil {
+		eligibilityRules = DefaultCheckinEligibilityRules()
+	}
+	rulesRaw, err := MarshalCheckinEligibilityRules(eligibilityRules)
+	if err != nil {
+		return nil, infraerrors.BadRequest("INVALID_CHECKIN_ELIGIBILITY_RULES", err.Error())
+	}
+	updates[SettingKeyCheckinEligibilityMode] = eligibilityMode
+	updates[SettingKeyCheckinEligibilityRules] = rulesRaw
 	updates[SettingKeySubscriptionExpiryNotifyEnabled] = strconv.FormatBool(settings.SubscriptionExpiryNotifyEnabled)
 	updates[SettingKeyAccountQuotaNotifyEnabled] = strconv.FormatBool(settings.AccountQuotaNotifyEnabled)
 	updates[SettingKeyAccountQuotaNotifyEmails] = MarshalNotifyEmails(settings.AccountQuotaNotifyEmails)

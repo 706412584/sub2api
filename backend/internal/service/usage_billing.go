@@ -42,6 +42,9 @@ type UsageBillingCommand struct {
 	APIKeyQuotaCost     float64
 	APIKeyRateLimitCost float64
 	AccountQuotaCost    float64
+	// AllowCheckinBalance indicates the request group allows spending the user's
+	// dedicated check-in balance before the general balance.
+	AllowCheckinBalance bool
 
 	// AccountQuotaHasDailyLimit / AccountQuotaHasWeeklyLimit 记录构造命令时账号是否设置了日/周上限，
 	// 只用于选择账号配额累加语句，不参与幂等指纹；实际累加哪些维度以数据库中的账号配置为准。
@@ -172,19 +175,22 @@ type UsageBillingApplyResult struct {
 	APIKeyQuotaExhausted bool
 	NewBalance           *float64           // post-deduction balance (nil = no balance deduction)
 	BalanceOverdrafted   bool               // true when the sufficient-balance guard missed and debt was still recorded
+	CheckinBalanceUsed   float64            // amount deducted from dedicated check-in balance
+	NewCheckinBalance    *float64           // post-deduction check-in balance when eligible
 	QuotaState           *AccountQuotaState // post-increment quota state (nil = no quota increment)
 }
 
 // BatchImageBalanceHoldCommand describes an idempotent balance hold operation.
 type BatchImageBalanceHoldCommand struct {
-	RequestID          string
-	APIKeyID           int64
-	RequestFingerprint string
-	RequestPayloadHash string
-	UserID             int64
-	BatchID            string
-	HoldAmount         float64
-	ActualAmount       float64
+	RequestID           string
+	APIKeyID            int64
+	RequestFingerprint  string
+	RequestPayloadHash  string
+	UserID              int64
+	BatchID             string
+	HoldAmount          float64
+	ActualAmount        float64
+	AllowCheckinBalance bool
 }
 
 func (c *BatchImageBalanceHoldCommand) Normalize() {
@@ -203,12 +209,13 @@ func buildBatchImageBalanceHoldFingerprint(c *BatchImageBalanceHoldCommand) stri
 		return ""
 	}
 	raw := fmt.Sprintf(
-		"%d|%d|%s|%0.10f|%0.10f",
+		"%d|%d|%s|%0.10f|%0.10f|%t",
 		c.UserID,
 		c.APIKeyID,
 		strings.TrimSpace(c.BatchID),
 		c.HoldAmount,
 		c.ActualAmount,
+		c.AllowCheckinBalance,
 	)
 	if payloadHash := strings.TrimSpace(c.RequestPayloadHash); payloadHash != "" {
 		raw += "|" + payloadHash
@@ -218,9 +225,11 @@ func buildBatchImageBalanceHoldFingerprint(c *BatchImageBalanceHoldCommand) stri
 }
 
 type BatchImageBalanceHoldResult struct {
-	Applied       bool
-	NewBalance    *float64
-	FrozenBalance *float64
+	Applied            bool
+	NewBalance         *float64
+	NewCheckinBalance  *float64
+	FrozenBalance      *float64
+	CheckinBalanceUsed float64
 }
 
 type UsageBillingRepository interface {

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"log/slog"
+	"reflect"
 
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -573,8 +574,29 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.CheckinEnabled != after.CheckinEnabled {
 		changed = append(changed, "checkin_enabled")
 	}
+	if before.CheckinRewardMode != after.CheckinRewardMode {
+		changed = append(changed, "checkin_reward_mode")
+	}
 	if before.CheckinRewardAmount != after.CheckinRewardAmount {
 		changed = append(changed, "checkin_reward_amount")
+	}
+	if before.CheckinRewardMinAmount != after.CheckinRewardMinAmount {
+		changed = append(changed, "checkin_reward_min_amount")
+	}
+	if before.CheckinRewardMaxAmount != after.CheckinRewardMaxAmount {
+		changed = append(changed, "checkin_reward_max_amount")
+	}
+	if before.CheckinRewardIncrementAmount != after.CheckinRewardIncrementAmount {
+		changed = append(changed, "checkin_reward_increment_amount")
+	}
+	if before.CheckinRewardIncrementMaxAmount != after.CheckinRewardIncrementMaxAmount {
+		changed = append(changed, "checkin_reward_increment_max_amount")
+	}
+	if before.CheckinEligibilityMode != after.CheckinEligibilityMode {
+		changed = append(changed, "checkin_eligibility_mode")
+	}
+	if !reflect.DeepEqual(before.CheckinEligibilityRules, after.CheckinEligibilityRules) {
+		changed = append(changed, "checkin_eligibility_rules")
 	}
 	if before.SubscriptionExpiryNotifyEnabled != after.SubscriptionExpiryNotifyEnabled {
 		changed = append(changed, "subscription_expiry_notify_enabled")

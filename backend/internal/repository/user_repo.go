@@ -318,6 +318,9 @@ func (r *userRepository) Update(ctx context.Context, userIn *service.User, field
 	if fields.Status {
 		updateOp = updateOp.SetStatus(userIn.Status)
 	}
+	if fields.CheckinOverride {
+		updateOp = updateOp.SetCheckinOverride(service.NormalizeCheckinOverride(userIn.CheckinOverride))
+	}
 	if fields.RestrictPublicGroups {
 		updateOp = updateOp.SetRestrictPublicGroups(userIn.RestrictPublicGroups)
 	}

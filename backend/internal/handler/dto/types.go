@@ -51,6 +51,14 @@ type AdminUser struct {
 	// RestrictPublicGroups 为 true 时，该用户仅可使用 allowed_groups 中列出的
 	// 公开分组。这是管理侧的权限开关，不下发给用户自身的接口。
 	RestrictPublicGroups bool `json:"restrict_public_groups"`
+
+	// 签到专属余额与资格信息（管理端只读计算字段）
+	CheckinBalance            float64 `json:"checkin_balance"`
+	CheckinOverride           string  `json:"checkin_override"`
+	CheckinEligible           bool    `json:"checkin_eligible"`
+	CheckinEligibilitySource  string  `json:"checkin_eligibility_source"`
+	PaidRechargeTotal         float64 `json:"paid_recharge_total"`
+	EffectiveConsumptionTotal float64 `json:"effective_consumption_total"`
 }
 
 type APIKey struct {
@@ -217,6 +225,10 @@ type AdminGroup struct {
 
 	// 分组排序
 	SortOrder int `json:"sort_order"`
+
+	// 签到余额配置（仅管理端返回）
+	CheckinBalanceMode             string  `json:"checkin_balance_mode"`
+	CheckinBalanceWhitelistUserIDs []int64 `json:"checkin_balance_whitelist_user_ids,omitempty"`
 }
 
 type Account struct {

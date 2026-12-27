@@ -304,14 +304,21 @@ type SystemSettings struct {
 	PaymentAlipayMobilePrecreateDeepLink bool `json:"payment_alipay_mobile_precreate_deep_link"`
 
 	// 余额、订阅到期与账号限额通知
-	BalanceLowNotifyEnabled         bool               `json:"balance_low_notify_enabled"`
-	BalanceLowNotifyThreshold       float64            `json:"balance_low_notify_threshold"`
-	BalanceLowNotifyRechargeURL     string             `json:"balance_low_notify_recharge_url"`
-	CheckinEnabled                  bool               `json:"checkin_enabled"`
-	CheckinRewardAmount             float64            `json:"checkin_reward_amount"`
-	SubscriptionExpiryNotifyEnabled bool               `json:"subscription_expiry_notify_enabled"`
-	AccountQuotaNotifyEnabled       bool               `json:"account_quota_notify_enabled"`
-	AccountQuotaNotifyEmails        []NotifyEmailEntry `json:"account_quota_notify_emails"`
+	BalanceLowNotifyEnabled         bool                                  `json:"balance_low_notify_enabled"`
+	BalanceLowNotifyThreshold       float64                               `json:"balance_low_notify_threshold"`
+	BalanceLowNotifyRechargeURL     string                                `json:"balance_low_notify_recharge_url"`
+	CheckinEnabled                  bool                                  `json:"checkin_enabled"`
+	CheckinRewardMode               string                                `json:"checkin_reward_mode"`
+	CheckinRewardAmount             float64                               `json:"checkin_reward_amount"`
+	CheckinRewardMinAmount          float64                               `json:"checkin_reward_min_amount"`
+	CheckinRewardMaxAmount          float64                               `json:"checkin_reward_max_amount"`
+	CheckinRewardIncrementAmount    float64                               `json:"checkin_reward_increment_amount"`
+	CheckinRewardIncrementMaxAmount float64                               `json:"checkin_reward_increment_max_amount"`
+	CheckinEligibilityMode          string                                `json:"checkin_eligibility_mode"`
+	CheckinEligibilityRules         []service.CheckinEligibilityRuleGroup `json:"checkin_eligibility_rules"`
+	SubscriptionExpiryNotifyEnabled bool                                  `json:"subscription_expiry_notify_enabled"`
+	AccountQuotaNotifyEnabled       bool                                  `json:"account_quota_notify_enabled"`
+	AccountQuotaNotifyEmails        []NotifyEmailEntry                    `json:"account_quota_notify_emails"`
 
 	// Channel Monitor feature switch
 	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`
@@ -428,14 +435,19 @@ type PublicSettings struct {
 	Version                string `json:"version"`
 	// 服务器全局时区（IANA 名称与当前 UTC 偏移，如 "Asia/Shanghai" / "+08:00"）。
 	// 高峰时段等按服务器本地时间判定的窗口，前端展示时据此标注，避免用户按浏览器本地时间误读。
-	ServerTimezone              string  `json:"server_timezone"`
-	ServerUTCOffset             string  `json:"server_utc_offset"`
-	BalanceLowNotifyEnabled     bool    `json:"balance_low_notify_enabled"`
-	AccountQuotaNotifyEnabled   bool    `json:"account_quota_notify_enabled"`
-	BalanceLowNotifyThreshold   float64 `json:"balance_low_notify_threshold"`
-	BalanceLowNotifyRechargeURL string  `json:"balance_low_notify_recharge_url"`
-	CheckinEnabled              bool    `json:"checkin_enabled"`
-	CheckinRewardAmount         float64 `json:"checkin_reward_amount"`
+	ServerTimezone                  string  `json:"server_timezone"`
+	ServerUTCOffset                 string  `json:"server_utc_offset"`
+	BalanceLowNotifyEnabled         bool    `json:"balance_low_notify_enabled"`
+	AccountQuotaNotifyEnabled       bool    `json:"account_quota_notify_enabled"`
+	BalanceLowNotifyThreshold       float64 `json:"balance_low_notify_threshold"`
+	BalanceLowNotifyRechargeURL     string  `json:"balance_low_notify_recharge_url"`
+	CheckinEnabled                  bool    `json:"checkin_enabled"`
+	CheckinRewardMode               string  `json:"checkin_reward_mode"`
+	CheckinRewardAmount             float64 `json:"checkin_reward_amount"`
+	CheckinRewardMinAmount          float64 `json:"checkin_reward_min_amount"`
+	CheckinRewardMaxAmount          float64 `json:"checkin_reward_max_amount"`
+	CheckinRewardIncrementAmount    float64 `json:"checkin_reward_increment_amount"`
+	CheckinRewardIncrementMaxAmount float64 `json:"checkin_reward_increment_max_amount"`
 
 	ChannelMonitorEnabled                bool   `json:"channel_monitor_enabled"`
 	ChannelMonitorMode                   string `json:"channel_monitor_mode"`
