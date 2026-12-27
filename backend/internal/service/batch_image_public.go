@@ -81,6 +81,7 @@ type BatchImageOwner struct {
 	APIKeyID              int64
 	GroupID               *int64
 	CheckinBalanceAllowed bool
+	CheckinBalanceOnly    bool
 }
 
 type BatchImagePublicService struct {
@@ -271,6 +272,7 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		AccountID:               &accountID,
 		Provider:                provider.Name(),
 		CheckinBalanceAllowed:   owner.CheckinBalanceAllowed,
+		CheckinBalanceOnly:      owner.CheckinBalanceOnly,
 		Model:                   normalized.Model,
 		TaskName:                normalized.TaskName,
 		ParentBatchID:           parentBatchID,

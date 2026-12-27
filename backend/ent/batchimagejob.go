@@ -29,6 +29,8 @@ type BatchImageJob struct {
 	Provider string `json:"provider,omitempty"`
 	// CheckinBalanceAllowed holds the value of the "checkin_balance_allowed" field.
 	CheckinBalanceAllowed bool `json:"checkin_balance_allowed,omitempty"`
+	// CheckinBalanceOnly holds the value of the "checkin_balance_only" field.
+	CheckinBalanceOnly bool `json:"checkin_balance_only,omitempty"`
 	// Model holds the value of the "model" field.
 	Model string `json:"model,omitempty"`
 	// TaskName holds the value of the "task_name" field.
@@ -107,7 +109,7 @@ func (*BatchImageJob) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case batchimagejob.FieldCheckinBalanceAllowed:
+		case batchimagejob.FieldCheckinBalanceAllowed, batchimagejob.FieldCheckinBalanceOnly:
 			values[i] = new(sql.NullBool)
 		case batchimagejob.FieldEstimatedCost, batchimagejob.FieldHoldAmount, batchimagejob.FieldActualCost:
 			values[i] = new(sql.NullFloat64)
@@ -175,6 +177,12 @@ func (_m *BatchImageJob) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field checkin_balance_allowed", values[i])
 			} else if value.Valid {
 				_m.CheckinBalanceAllowed = value.Bool
+			}
+		case batchimagejob.FieldCheckinBalanceOnly:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field checkin_balance_only", values[i])
+			} else if value.Valid {
+				_m.CheckinBalanceOnly = value.Bool
 			}
 		case batchimagejob.FieldModel:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -465,6 +473,9 @@ func (_m *BatchImageJob) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("checkin_balance_allowed=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CheckinBalanceAllowed))
+	builder.WriteString(", ")
+	builder.WriteString("checkin_balance_only=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CheckinBalanceOnly))
 	builder.WriteString(", ")
 	builder.WriteString("model=")
 	builder.WriteString(_m.Model)

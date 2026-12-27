@@ -2872,12 +2872,14 @@ func refreshOpenAIWSTurnBillingAPIKey(ctx context.Context, lookup openAIWSTurnAP
 // 按失败关闭降为 false；不改变计费分组与其它快照字段。权限原本为 false 时
 // 直接返回原指针，避免无谓分配。
 func cloneAPIKeyCheckinBalanceDisabled(apiKey *service.APIKey) *service.APIKey {
-	if apiKey == nil || apiKey.User == nil || !apiKey.User.CheckinBalanceAllowed {
+	if apiKey == nil || apiKey.User == nil ||
+		(!apiKey.User.CheckinBalanceAllowed && !apiKey.User.CheckinBalanceOnly) {
 		return apiKey
 	}
 	cloned := *apiKey
 	userCopy := *apiKey.User
 	userCopy.CheckinBalanceAllowed = false
+	userCopy.CheckinBalanceOnly = false
 	cloned.User = &userCopy
 	return &cloned
 }
@@ -2892,6 +2894,7 @@ func refreshedOpenAIWSTurnUser(latest, conn *service.APIKey) *service.User {
 	if conn != nil && conn.User != nil {
 		userCopy := *conn.User
 		userCopy.CheckinBalanceAllowed = false
+		userCopy.CheckinBalanceOnly = false
 		return &userCopy
 	}
 	if conn != nil {

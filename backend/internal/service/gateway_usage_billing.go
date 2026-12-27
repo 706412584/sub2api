@@ -244,7 +244,7 @@ func postUsageBilling(ctx context.Context, p *postUsageBillingParams, deps *bill
 				if requestID == "" {
 					requestID = "legacy:" + generateRequestID()
 				}
-				if _, err := repo.DeductBalanceWithCheckin(billingCtx, p.User.ID, cost.ActualCost, p.User.CheckinBalanceAllowed, requestID); err != nil {
+				if _, err := repo.DeductBalanceWithCheckin(billingCtx, p.User.ID, cost.ActualCost, p.User.CheckinBalanceAllowed, p.User.CheckinBalanceOnly, requestID); err != nil {
 					slog.Error("deduct balance failed", "user_id", p.User.ID, "error", err)
 				} else {
 					deducted = true
@@ -395,6 +395,7 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 		AccountType:         p.Account.Type,
 		RequestPayloadHash:  strings.TrimSpace(p.RequestPayloadHash),
 		AllowCheckinBalance: p.User.CheckinBalanceAllowed,
+		CheckinBalanceOnly:  p.User.CheckinBalanceOnly,
 	}
 	if usageLog != nil {
 		cmd.Model = usageLog.Model
@@ -589,6 +590,9 @@ func syncBalanceCacheAfterDeduction(ctx context.Context, p *postUsageBillingPara
 			}
 		}
 	}
+	if p.User.CheckinBalanceOnly {
+		mainDeducted = 0
+	}
 	if result != nil && result.NewBalance != nil && deps.billingCacheService.balanceBelowEligibilityThreshold(*result.NewBalance) {
 		if err := deps.billingCacheService.InvalidateUserBalance(ctx, p.User.ID); err != nil {
 			slog.Warn("invalidate balance cache after exhausted deduction failed",
@@ -658,6 +662,9 @@ func resolveBalanceTransition(p *postUsageBillingParams, result *UsageBillingApp
 	if result != nil && result.NewBalance != nil {
 		newBalance = *result.NewBalance
 		mainCost := p.Cost.ActualCost - result.CheckinBalanceUsed
+		if p.User != nil && p.User.CheckinBalanceOnly {
+			mainCost = 0
+		}
 		if mainCost < 0 {
 			mainCost = 0
 		}
@@ -666,6 +673,9 @@ func resolveBalanceTransition(p *postUsageBillingParams, result *UsageBillingApp
 		return oldBalance, newBalance
 	}
 	// Legacy fallback: snapshot balance from request context
+	if p.User != nil && p.User.CheckinBalanceOnly {
+		return p.User.Balance, p.User.Balance
+	}
 	return p.User.Balance, p.User.Balance - p.Cost.ActualCost
 }
 

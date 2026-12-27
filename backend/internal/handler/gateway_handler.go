@@ -1953,6 +1953,7 @@ func cloneAPIKeyWithGroup(apiKey *service.APIKey, group *service.Group) *service
 			// (mode + whitelist). When switching groups (fallback/composite), fail
 			// closed instead of inheriting the original group's permission.
 			userCopy.CheckinBalanceAllowed = false
+			userCopy.CheckinBalanceOnly = false
 		}
 		cloned.User = &userCopy
 	}

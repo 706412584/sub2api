@@ -131,6 +131,20 @@ func (_u *BatchImageJobUpdate) SetNillableCheckinBalanceAllowed(v *bool) *BatchI
 	return _u
 }
 
+// SetCheckinBalanceOnly sets the "checkin_balance_only" field.
+func (_u *BatchImageJobUpdate) SetCheckinBalanceOnly(v bool) *BatchImageJobUpdate {
+	_u.mutation.SetCheckinBalanceOnly(v)
+	return _u
+}
+
+// SetNillableCheckinBalanceOnly sets the "checkin_balance_only" field if the given value is not nil.
+func (_u *BatchImageJobUpdate) SetNillableCheckinBalanceOnly(v *bool) *BatchImageJobUpdate {
+	if v != nil {
+		_u.SetCheckinBalanceOnly(*v)
+	}
+	return _u
+}
+
 // SetModel sets the "model" field.
 func (_u *BatchImageJobUpdate) SetModel(v string) *BatchImageJobUpdate {
 	_u.mutation.SetModel(v)
@@ -957,6 +971,9 @@ func (_u *BatchImageJobUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.CheckinBalanceAllowed(); ok {
 		_spec.SetField(batchimagejob.FieldCheckinBalanceAllowed, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.CheckinBalanceOnly(); ok {
+		_spec.SetField(batchimagejob.FieldCheckinBalanceOnly, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Model(); ok {
 		_spec.SetField(batchimagejob.FieldModel, field.TypeString, value)
 	}
@@ -1271,6 +1288,20 @@ func (_u *BatchImageJobUpdateOne) SetCheckinBalanceAllowed(v bool) *BatchImageJo
 func (_u *BatchImageJobUpdateOne) SetNillableCheckinBalanceAllowed(v *bool) *BatchImageJobUpdateOne {
 	if v != nil {
 		_u.SetCheckinBalanceAllowed(*v)
+	}
+	return _u
+}
+
+// SetCheckinBalanceOnly sets the "checkin_balance_only" field.
+func (_u *BatchImageJobUpdateOne) SetCheckinBalanceOnly(v bool) *BatchImageJobUpdateOne {
+	_u.mutation.SetCheckinBalanceOnly(v)
+	return _u
+}
+
+// SetNillableCheckinBalanceOnly sets the "checkin_balance_only" field if the given value is not nil.
+func (_u *BatchImageJobUpdateOne) SetNillableCheckinBalanceOnly(v *bool) *BatchImageJobUpdateOne {
+	if v != nil {
+		_u.SetCheckinBalanceOnly(*v)
 	}
 	return _u
 }
@@ -2130,6 +2161,9 @@ func (_u *BatchImageJobUpdateOne) sqlSave(ctx context.Context) (_node *BatchImag
 	}
 	if value, ok := _u.mutation.CheckinBalanceAllowed(); ok {
 		_spec.SetField(batchimagejob.FieldCheckinBalanceAllowed, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CheckinBalanceOnly(); ok {
+		_spec.SetField(batchimagejob.FieldCheckinBalanceOnly, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Model(); ok {
 		_spec.SetField(batchimagejob.FieldModel, field.TypeString, value)

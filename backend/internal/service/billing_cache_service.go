@@ -764,7 +764,7 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 			return err
 		}
 	} else {
-		if err := s.checkBalanceEligibility(ctx, user.ID, user.CheckinBalanceAllowed); err != nil {
+		if err := s.checkBalanceEligibility(ctx, user.ID, user.CheckinBalanceAllowed, user.CheckinBalanceOnly); err != nil {
 			return err
 		}
 	}
@@ -807,7 +807,7 @@ func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User
 	}
 	subscriptionBill := group != nil && group.IsSubscriptionType() && subscription != nil
 	if !subscriptionBill {
-		balance, err := s.availableBalance(ctx, user.ID, user.CheckinBalanceAllowed)
+		balance, err := s.availableBalance(ctx, user.ID, user.CheckinBalanceAllowed, user.CheckinBalanceOnly)
 		if err != nil {
 			return nil, ErrBillingServiceUnavailable.WithCause(err)
 		}
@@ -1023,8 +1023,8 @@ func (s *BillingCacheService) balanceBelowEligibilityThreshold(balance float64) 
 }
 
 // checkBalanceEligibility 检查余额模式资格
-func (s *BillingCacheService) checkBalanceEligibility(ctx context.Context, userID int64, allowCheckinBalance bool) error {
-	balance, err := s.availableBalance(ctx, userID, allowCheckinBalance)
+func (s *BillingCacheService) checkBalanceEligibility(ctx context.Context, userID int64, allowCheckinBalance, checkinBalanceOnly bool) error {
+	balance, err := s.availableBalance(ctx, userID, allowCheckinBalance, checkinBalanceOnly)
 	if err != nil {
 		if s.circuitBreaker != nil {
 			s.circuitBreaker.OnFailure(err)

@@ -92,7 +92,27 @@ func TestAPIKeyAuthSnapshotCheckinBalanceAllowed(t *testing.T) {
 		svc := &APIKeyService{groupRepo: repo}
 		snapshot := svc.snapshotFromAPIKey(context.Background(), checkinAuthTestAPIKey(CheckinBalanceModeAll))
 		require.True(t, snapshot.User.CheckinBalanceAllowed)
+		require.False(t, snapshot.User.CheckinBalanceOnly)
 		require.False(t, repo.called)
+	})
+
+	t.Run("only mode allows checkin balance and blocks general balance", func(t *testing.T) {
+		repo := &checkinWhitelistGroupRepoStub{allowed: false}
+		svc := &APIKeyService{groupRepo: repo}
+		snapshot := svc.snapshotFromAPIKey(context.Background(), checkinAuthTestAPIKey(CheckinBalanceModeOnly))
+		require.True(t, snapshot.User.CheckinBalanceAllowed)
+		require.True(t, snapshot.User.CheckinBalanceOnly)
+		require.Equal(t, CheckinBalanceModeOnly, snapshot.Group.CheckinBalanceMode)
+		require.False(t, repo.called)
+
+		payload, err := json.Marshal(snapshot)
+		require.NoError(t, err)
+		var restored APIKeyAuthSnapshot
+		require.NoError(t, json.Unmarshal(payload, &restored))
+		apiKey := svc.snapshotToAPIKey("sk-only", &restored)
+		require.True(t, apiKey.User.CheckinBalanceAllowed)
+		require.True(t, apiKey.User.CheckinBalanceOnly)
+		require.Equal(t, CheckinBalanceModeOnly, apiKey.Group.CheckinBalanceMode)
 	})
 
 	t.Run("off mode denies", func(t *testing.T) {

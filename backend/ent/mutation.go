@@ -11412,6 +11412,7 @@ type BatchImageJobMutation struct {
 	addaccount_id           *int64
 	provider                *string
 	checkin_balance_allowed *bool
+	checkin_balance_only    *bool
 	model                   *string
 	task_name               *string
 	status                  *string
@@ -11862,6 +11863,42 @@ func (m *BatchImageJobMutation) OldCheckinBalanceAllowed(ctx context.Context) (v
 // ResetCheckinBalanceAllowed resets all changes to the "checkin_balance_allowed" field.
 func (m *BatchImageJobMutation) ResetCheckinBalanceAllowed() {
 	m.checkin_balance_allowed = nil
+}
+
+// SetCheckinBalanceOnly sets the "checkin_balance_only" field.
+func (m *BatchImageJobMutation) SetCheckinBalanceOnly(b bool) {
+	m.checkin_balance_only = &b
+}
+
+// CheckinBalanceOnly returns the value of the "checkin_balance_only" field in the mutation.
+func (m *BatchImageJobMutation) CheckinBalanceOnly() (r bool, exists bool) {
+	v := m.checkin_balance_only
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckinBalanceOnly returns the old "checkin_balance_only" field's value of the BatchImageJob entity.
+// If the BatchImageJob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BatchImageJobMutation) OldCheckinBalanceOnly(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckinBalanceOnly is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckinBalanceOnly requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckinBalanceOnly: %w", err)
+	}
+	return oldValue.CheckinBalanceOnly, nil
+}
+
+// ResetCheckinBalanceOnly resets all changes to the "checkin_balance_only" field.
+func (m *BatchImageJobMutation) ResetCheckinBalanceOnly() {
+	m.checkin_balance_only = nil
 }
 
 // SetModel sets the "model" field.
@@ -13626,7 +13663,7 @@ func (m *BatchImageJobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BatchImageJobMutation) Fields() []string {
-	fields := make([]string, 0, 41)
+	fields := make([]string, 0, 42)
 	if m.batch_id != nil {
 		fields = append(fields, batchimagejob.FieldBatchID)
 	}
@@ -13644,6 +13681,9 @@ func (m *BatchImageJobMutation) Fields() []string {
 	}
 	if m.checkin_balance_allowed != nil {
 		fields = append(fields, batchimagejob.FieldCheckinBalanceAllowed)
+	}
+	if m.checkin_balance_only != nil {
+		fields = append(fields, batchimagejob.FieldCheckinBalanceOnly)
 	}
 	if m.model != nil {
 		fields = append(fields, batchimagejob.FieldModel)
@@ -13770,6 +13810,8 @@ func (m *BatchImageJobMutation) Field(name string) (ent.Value, bool) {
 		return m.Provider()
 	case batchimagejob.FieldCheckinBalanceAllowed:
 		return m.CheckinBalanceAllowed()
+	case batchimagejob.FieldCheckinBalanceOnly:
+		return m.CheckinBalanceOnly()
 	case batchimagejob.FieldModel:
 		return m.Model()
 	case batchimagejob.FieldTaskName:
@@ -13861,6 +13903,8 @@ func (m *BatchImageJobMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldProvider(ctx)
 	case batchimagejob.FieldCheckinBalanceAllowed:
 		return m.OldCheckinBalanceAllowed(ctx)
+	case batchimagejob.FieldCheckinBalanceOnly:
+		return m.OldCheckinBalanceOnly(ctx)
 	case batchimagejob.FieldModel:
 		return m.OldModel(ctx)
 	case batchimagejob.FieldTaskName:
@@ -13981,6 +14025,13 @@ func (m *BatchImageJobMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCheckinBalanceAllowed(v)
+		return nil
+	case batchimagejob.FieldCheckinBalanceOnly:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckinBalanceOnly(v)
 		return nil
 	case batchimagejob.FieldModel:
 		v, ok := value.(string)
@@ -14587,6 +14638,9 @@ func (m *BatchImageJobMutation) ResetField(name string) error {
 		return nil
 	case batchimagejob.FieldCheckinBalanceAllowed:
 		m.ResetCheckinBalanceAllowed()
+		return nil
+	case batchimagejob.FieldCheckinBalanceOnly:
+		m.ResetCheckinBalanceOnly()
 		return nil
 	case batchimagejob.FieldModel:
 		m.ResetModel()

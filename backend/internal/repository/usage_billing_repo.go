@@ -180,7 +180,7 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 
 	if cmd.BalanceCost > 0 {
 		newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(
-			ctx, tx, cmd.UserID, cmd.BalanceCost, cmd.AllowCheckinBalance, cmd.RequestID,
+			ctx, tx, cmd.UserID, cmd.BalanceCost, cmd.AllowCheckinBalance, cmd.CheckinBalanceOnly, cmd.RequestID,
 		)
 		if err != nil {
 			return err
@@ -188,7 +188,7 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 		result.NewBalance = &newBalance
 		result.BalanceOverdrafted = !sufficient
 		result.CheckinBalanceUsed = checkinUsed
-		if cmd.AllowCheckinBalance {
+		if cmd.AllowCheckinBalance || cmd.CheckinBalanceOnly {
 			result.NewCheckinBalance = &newCheckinBalance
 		}
 	}
@@ -250,9 +250,9 @@ func incrementUsageBillingSubscription(ctx context.Context, tx *sql.Tx, subscrip
 
 // deductUsageBillingBalance atomically deducts from check-in balance first when allowed,
 // then from the general balance. General balance may go negative on insufficient funds
-// to preserve the existing overdraft behavior; sufficient reports whether the combined
-// balance covered the charge.
-func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, amount float64, allowCheckin bool, requestID string) (newBalance, newCheckinBalance, checkinUsed float64, sufficient bool, err error) {
+// to preserve the existing overdraft behavior; check-in-only groups never touch the
+// general balance. sufficient reports whether the allowed wallet covered the charge.
+func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, amount float64, allowCheckin, checkinOnly bool, requestID string) (newBalance, newCheckinBalance, checkinUsed float64, sufficient bool, err error) {
 	if !validNonNegativeFiniteAmount(amount) {
 		return 0, 0, 0, false, errors.New("deduction amount must be a nonnegative finite number")
 	}
@@ -270,15 +270,23 @@ func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, am
 			       CASE WHEN $3 THEN LEAST(checkin_balance, $1::numeric) ELSE 0 END AS checkin_used
 			FROM target
 		),
+		alloc AS (
+			SELECT id,
+			       balance,
+			       checkin_balance,
+			       checkin_used,
+			       CASE WHEN $5 THEN 0::numeric ELSE $1::numeric - checkin_used END AS balance_used,
+			       CASE WHEN $5 THEN checkin_used >= $1::numeric ELSE balance + checkin_used >= $1::numeric END AS sufficient
+			FROM calc
+		),
 		updated AS (
 			UPDATE users AS u
-			SET checkin_balance = calc.checkin_balance - calc.checkin_used,
-				balance = calc.balance - ($1::numeric - calc.checkin_used),
+			SET checkin_balance = alloc.checkin_balance - alloc.checkin_used,
+				balance = alloc.balance - alloc.balance_used,
 				updated_at = NOW()
-			FROM calc
-			WHERE u.id = calc.id AND u.deleted_at IS NULL
-			RETURNING u.balance, u.checkin_balance, calc.checkin_used,
-			          (calc.balance + calc.checkin_used >= $1::numeric) AS sufficient
+			FROM alloc
+			WHERE u.id = alloc.id AND u.deleted_at IS NULL
+			RETURNING u.balance, u.checkin_balance, alloc.checkin_used, alloc.sufficient
 		),
 		ledger AS (
 			INSERT INTO user_checkin_balance_ledger
@@ -289,7 +297,7 @@ func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, am
 		)
 		SELECT balance, checkin_balance, checkin_used, sufficient
 		FROM updated
-	`, amount, userID, allowCheckin, truncateCheckinLedgerReferenceID(requestID)).Scan(&newBalance, &newCheckinBalance, &checkinUsed, &sufficient)
+	`, amount, userID, allowCheckin, truncateCheckinLedgerReferenceID(requestID), checkinOnly).Scan(&newBalance, &newCheckinBalance, &checkinUsed, &sufficient)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, 0, 0, false, service.ErrUserNotFound
 	}
@@ -322,28 +330,38 @@ func reserveUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *
 			       CASE WHEN $3 THEN LEAST(checkin_balance, $1::numeric) ELSE 0 END AS checkin_used
 			FROM target
 		),
+		alloc AS (
+			SELECT id,
+			       balance,
+			       checkin_balance,
+			       frozen_balance,
+			       checkin_used,
+			       CASE WHEN $6 THEN 0::numeric ELSE $1::numeric - checkin_used END AS balance_used,
+			       CASE WHEN $6 THEN checkin_used >= $1::numeric ELSE balance + checkin_used >= $1::numeric END AS sufficient
+			FROM calc
+		),
 		updated AS (
 			UPDATE users AS u
-			SET checkin_balance = calc.checkin_balance - calc.checkin_used,
-				balance = calc.balance - ($1::numeric - calc.checkin_used),
-				frozen_balance = COALESCE(calc.frozen_balance, 0) + $1::numeric,
+			SET checkin_balance = alloc.checkin_balance - alloc.checkin_used,
+				balance = alloc.balance - alloc.balance_used,
+				frozen_balance = COALESCE(alloc.frozen_balance, 0) + $1::numeric,
 				updated_at = NOW()
-			FROM calc
-			WHERE u.id = calc.id
+			FROM alloc
+			WHERE u.id = alloc.id
 			  AND u.deleted_at IS NULL
-			  AND calc.balance + calc.checkin_used >= $1::numeric
-			RETURNING u.balance, u.checkin_balance, u.frozen_balance, calc.checkin_used
+			  AND alloc.sufficient
+			RETURNING u.balance, u.checkin_balance, u.frozen_balance, alloc.checkin_used, alloc.balance_used
 		),
 		hold AS (
 			INSERT INTO batch_image_balance_holds
 				(batch_id, api_key_id, user_id, balance_amount, checkin_balance_amount, status)
-			SELECT $4, $5, $2, $1::numeric - checkin_used, checkin_used, 'held'
+			SELECT $4, $5, $2, balance_used, checkin_used, 'held'
 			FROM updated
 			ON CONFLICT (batch_id, api_key_id) DO NOTHING
 		)
 		SELECT balance, checkin_balance, frozen_balance, checkin_used
 		FROM updated
-	`, cmd.HoldAmount, cmd.UserID, cmd.AllowCheckinBalance, cmd.BatchID, cmd.APIKeyID).Scan(&balance, &checkinBalance, &frozen, &checkinUsed)
+	`, cmd.HoldAmount, cmd.UserID, cmd.AllowCheckinBalance, cmd.BatchID, cmd.APIKeyID, cmd.CheckinBalanceOnly).Scan(&balance, &checkinBalance, &frozen, &checkinUsed)
 	if err == nil {
 		return &service.BatchImageBalanceHoldResult{
 			NewBalance:         &balance,

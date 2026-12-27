@@ -34,6 +34,7 @@ func (BatchImageJob) Fields() []ent.Field {
 		field.Int64("account_id").Optional().Nillable(),
 		field.String("provider").MaxLen(32),
 		field.Bool("checkin_balance_allowed").Default(false),
+		field.Bool("checkin_balance_only").Default(false),
 		field.String("model").MaxLen(128),
 		field.String("task_name").MaxLen(255).Default(""),
 		field.String("status").MaxLen(32).Default("created"),

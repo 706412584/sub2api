@@ -317,7 +317,7 @@ func (s *BillingCacheService) reserveInflight(ctx context.Context, user *User, g
 		return nil, nil
 	}
 
-	balance, err := s.availableBalance(ctx, user.ID, user.CheckinBalanceAllowed)
+	balance, err := s.availableBalance(ctx, user.ID, user.CheckinBalanceAllowed, user.CheckinBalanceOnly)
 	if err != nil {
 		logger.LegacyPrintf("service.billing_cache", "Warning: inflight reservation balance read failed for user %d (fail-open): %v", user.ID, err)
 		return nil, nil

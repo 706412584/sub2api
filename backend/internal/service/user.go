@@ -37,6 +37,9 @@ type User struct {
 	// Check-in eligibility only gates claiming; existing check-in balance stays
 	// spendable wherever the group mode/whitelist permits it.
 	CheckinBalanceAllowed bool
+	// CheckinBalanceOnly is true for check-in-only groups: general balance is
+	// neither checked nor deducted; insufficient check-in balance rejects.
+	CheckinBalanceOnly bool
 	// RestrictPublicGroups narrows the public groups this user may bind to the
 	// ones listed in AllowedGroups. False keeps the default, where every public
 	// group is bindable.

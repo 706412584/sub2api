@@ -52,6 +52,7 @@ func buildBatchImageHoldCommand(job *BatchImageJob, requestID string, actualAmou
 		HoldAmount:          holdAmount,
 		ActualAmount:        actualAmount,
 		AllowCheckinBalance: job.CheckinBalanceAllowed,
+		CheckinBalanceOnly:  job.CheckinBalanceOnly,
 		RequestPayloadHash:  strings.TrimSpace(payloadHash),
 	}, nil
 }

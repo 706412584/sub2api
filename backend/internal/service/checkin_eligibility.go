@@ -19,6 +19,7 @@ const (
 	CheckinBalanceModeOff       = "off"
 	CheckinBalanceModeWhitelist = "whitelist"
 	CheckinBalanceModeAll       = "all"
+	CheckinBalanceModeOnly      = "only"
 
 	CheckinConditionAccountAgeHours         = "account_age_hours"
 	CheckinConditionPaidRechargeAmount      = "paid_recharge_amount"
@@ -155,6 +156,8 @@ func NormalizeCheckinBalanceMode(raw string) string {
 		return CheckinBalanceModeWhitelist
 	case CheckinBalanceModeAll:
 		return CheckinBalanceModeAll
+	case CheckinBalanceModeOnly:
+		return CheckinBalanceModeOnly
 	default:
 		return CheckinBalanceModeOff
 	}
@@ -166,7 +169,7 @@ func ValidateCheckinBalanceMode(raw string) (string, error) {
 		return mode, nil
 	}
 	if strings.ToLower(strings.TrimSpace(raw)) != mode {
-		return "", fmt.Errorf("checkin_balance_mode must be off, whitelist or all")
+		return "", fmt.Errorf("checkin_balance_mode must be off, whitelist, all or only")
 	}
 	return mode, nil
 }

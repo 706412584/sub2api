@@ -347,7 +347,7 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 			continue
 		}
 		newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(
-			ctx, tx, userID, cmd.BalanceCost, cmd.AllowCheckinBalance, cmd.RequestID,
+			ctx, tx, userID, cmd.BalanceCost, cmd.AllowCheckinBalance, cmd.CheckinBalanceOnly, cmd.RequestID,
 		)
 		if err != nil {
 			return err
@@ -355,7 +355,7 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 		outcomes[i].Result.NewBalance = &newBalance
 		outcomes[i].Result.BalanceOverdrafted = !sufficient
 		outcomes[i].Result.CheckinBalanceUsed = checkinUsed
-		if cmd.AllowCheckinBalance {
+		if cmd.AllowCheckinBalance || cmd.CheckinBalanceOnly {
 			outcomes[i].Result.NewCheckinBalance = &newCheckinBalance
 		}
 	}

@@ -182,3 +182,22 @@ func TestParseCheckinEligibilityRules(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, parsed, 2)
 }
+
+func TestCheckinBalanceModeValidation(t *testing.T) {
+	for raw, want := range map[string]string{
+		"":          CheckinBalanceModeOff,
+		"off":       CheckinBalanceModeOff,
+		"whitelist": CheckinBalanceModeWhitelist,
+		"all":       CheckinBalanceModeAll,
+		"only":      CheckinBalanceModeOnly,
+		" ONLY ":    CheckinBalanceModeOnly,
+		"bogus":     CheckinBalanceModeOff,
+	} {
+		require.Equal(t, want, NormalizeCheckinBalanceMode(raw), "raw=%q", raw)
+	}
+	mode, err := ValidateCheckinBalanceMode("only")
+	require.NoError(t, err)
+	require.Equal(t, CheckinBalanceModeOnly, mode)
+	_, err = ValidateCheckinBalanceMode("bogus")
+	require.Error(t, err)
+}

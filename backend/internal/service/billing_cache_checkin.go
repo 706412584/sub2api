@@ -102,7 +102,11 @@ func (s *BillingCacheService) InvalidateUserCheckinBalance(ctx context.Context, 
 }
 
 // availableBalance returns the total spendable balance for this request's group.
-func (s *BillingCacheService) availableBalance(ctx context.Context, userID int64, allowCheckinBalance bool) (float64, error) {
+// In check-in-only mode the general balance is neither included nor readable.
+func (s *BillingCacheService) availableBalance(ctx context.Context, userID int64, allowCheckinBalance, checkinBalanceOnly bool) (float64, error) {
+	if checkinBalanceOnly {
+		return s.GetUserCheckinBalance(ctx, userID)
+	}
 	balance, err := s.GetUserBalance(ctx, userID)
 	if err != nil {
 		return 0, err

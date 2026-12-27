@@ -59,6 +59,8 @@ type APIKeyAuthUserSnapshot struct {
 
 	// CheckinBalanceAllowed 表示当前 API Key 所用分组是否允许该用户消费签到余额。
 	CheckinBalanceAllowed bool `json:"checkin_balance_allowed,omitempty"`
+	// CheckinBalanceOnly 表示该分组只允许消费签到余额，禁止使用通用余额。
+	CheckinBalanceOnly bool `json:"checkin_balance_only,omitempty"`
 }
 
 // APIKeyAuthGroupSnapshot 分组快照

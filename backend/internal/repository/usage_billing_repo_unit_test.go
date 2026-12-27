@@ -36,11 +36,11 @@ func TestDeductUsageBillingBalance_UsesSufficientBalanceGuard(t *testing.T) {
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(deductUsageBalanceSQL).
-		WithArgs(2.5, int64(42), false, "").
+		WithArgs(2.5, int64(42), false, "", false).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "checkin_used", "sufficient"}).AddRow(7.5, 0.0, 0.0, true))
 	mock.ExpectCommit()
 
-	newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(ctx, tx, 42, 2.5, false, "")
+	newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(ctx, tx, 42, 2.5, false, false, "")
 	require.NoError(t, err)
 	require.True(t, sufficient)
 	require.InDelta(t, 7.5, newBalance, 0.000001)
@@ -60,16 +60,65 @@ func TestDeductUsageBillingBalance_UsesCheckinBalanceFirst(t *testing.T) {
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(deductUsageBalanceSQL).
-		WithArgs(10.0, int64(42), true, "req-1").
+		WithArgs(10.0, int64(42), true, "req-1", false).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "checkin_used", "sufficient"}).AddRow(90.0, 0.0, 10.0, true))
 	mock.ExpectCommit()
 
-	newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(ctx, tx, 42, 10, true, "req-1")
+	newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(ctx, tx, 42, 10, true, false, "req-1")
 	require.NoError(t, err)
 	require.True(t, sufficient)
 	require.InDelta(t, 90.0, newBalance, 0.000001)
 	require.InDelta(t, 0.0, newCheckinBalance, 0.000001)
 	require.InDelta(t, 10.0, checkinUsed, 0.000001)
+	require.NoError(t, tx.Commit())
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestDeductUsageBillingBalance_CheckinOnlyKeepsGeneralBalance(t *testing.T) {
+	ctx := context.Background()
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectBegin()
+	tx, err := db.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	mock.ExpectQuery(deductUsageBalanceSQL).
+		WithArgs(10.0, int64(42), true, "req-only", true).
+		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "checkin_used", "sufficient"}).AddRow(90.0, 0.0, 10.0, true))
+	mock.ExpectCommit()
+
+	newBalance, newCheckinBalance, checkinUsed, sufficient, err := deductUsageBillingBalance(ctx, tx, 42, 10, true, true, "req-only")
+	require.NoError(t, err)
+	require.True(t, sufficient)
+	require.InDelta(t, 90.0, newBalance, 0.000001)
+	require.InDelta(t, 0.0, newCheckinBalance, 0.000001)
+	require.InDelta(t, 10.0, checkinUsed, 0.000001)
+	require.NoError(t, tx.Commit())
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestReserveUsageBillingBatchImageBalance_CheckinOnlyRequiresCheckinCoverage(t *testing.T) {
+	ctx := context.Background()
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectBegin()
+	tx, err := db.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	mock.ExpectQuery(reserveBatchImageHoldSQL).
+		WithArgs(10.0, int64(42), true, "batch-only", int64(7), true).
+		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "frozen_balance", "checkin_used"}).AddRow(100.0, 5.0, 10.0, 10.0))
+	mock.ExpectCommit()
+
+	result, err := reserveUsageBillingBatchImageBalance(ctx, tx, &service.BatchImageBalanceHoldCommand{
+		UserID: 42, APIKeyID: 7, BatchID: "batch-only", HoldAmount: 10, AllowCheckinBalance: true, CheckinBalanceOnly: true,
+	})
+	require.NoError(t, err)
+	require.InDelta(t, 100.0, *result.NewBalance, 0.000001)
+	require.InDelta(t, 5.0, *result.NewCheckinBalance, 0.000001)
+	require.InDelta(t, 10.0, result.CheckinBalanceUsed, 0.000001)
 	require.NoError(t, tx.Commit())
 	require.NoError(t, mock.ExpectationsWereMet())
 }
@@ -84,11 +133,11 @@ func TestDeductUsageBillingBalance_RecordsOverdraftWhenGuardMisses(t *testing.T)
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(deductUsageBalanceSQL).
-		WithArgs(10.0, int64(42), false, "").
+		WithArgs(10.0, int64(42), false, "", false).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "checkin_used", "sufficient"}).AddRow(-5.0, 0.0, 0.0, false))
 	mock.ExpectCommit()
 
-	newBalance, _, _, sufficient, err := deductUsageBillingBalance(ctx, tx, 42, 10, false, "")
+	newBalance, _, _, sufficient, err := deductUsageBillingBalance(ctx, tx, 42, 10, false, false, "")
 	require.NoError(t, err)
 	require.False(t, sufficient)
 	require.InDelta(t, -5.0, newBalance, 0.000001)
@@ -106,7 +155,7 @@ func TestApplyUsageBillingEffects_FlagsBalanceOverdraft(t *testing.T) {
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(deductUsageBalanceSQL).
-		WithArgs(10.0, int64(42), false, "").
+		WithArgs(10.0, int64(42), false, "", false).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "checkin_used", "sufficient"}).AddRow(-5.0, 0.0, 0.0, false))
 	mock.ExpectCommit()
 
@@ -133,7 +182,7 @@ func TestApplyUsageBillingEffects_DeletedAPIKeyStillBillsBalance(t *testing.T) {
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(deductUsageBalanceSQL).
-		WithArgs(10.0, int64(42), false, "").
+		WithArgs(10.0, int64(42), false, "", false).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "checkin_used", "sufficient"}).AddRow(90.0, 0.0, 0.0, true))
 	mock.ExpectQuery(apiKeyQuotaIncrementSQL).
 		WithArgs(10.0, int64(7), service.StatusAPIKeyActive, service.StatusAPIKeyQuotaExhausted).
@@ -169,7 +218,7 @@ func TestApplyUsageBillingEffects_DeletedAccountStillBillsBalance(t *testing.T) 
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(deductUsageBalanceSQL).
-		WithArgs(10.0, int64(42), false, "").
+		WithArgs(10.0, int64(42), false, "", false).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "checkin_used", "sufficient"}).AddRow(90.0, 0.0, 0.0, true))
 	mock.ExpectQuery(accountQuotaIncrementSQL).
 		WithArgs(4.0, int64(9)).
@@ -229,11 +278,11 @@ func TestDeductUsageBillingBalance_ReturnsUserNotFoundWhenNoUserUpdated(t *testi
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(deductUsageBalanceSQL).
-		WithArgs(10.0, int64(42), false, "").
+		WithArgs(10.0, int64(42), false, "", false).
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectRollback()
 
-	_, _, _, _, err = deductUsageBillingBalance(ctx, tx, 42, 10, false, "")
+	_, _, _, _, err = deductUsageBillingBalance(ctx, tx, 42, 10, false, false, "")
 	require.ErrorIs(t, err, service.ErrUserNotFound)
 	require.NoError(t, tx.Rollback())
 	require.NoError(t, mock.ExpectationsWereMet())
@@ -343,7 +392,7 @@ func TestReserveUsageBillingBatchImageBalance_MovesAvailableToFrozen(t *testing.
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(reserveBatchImageHoldSQL).
-		WithArgs(2.5, int64(42), false, "", int64(0)).
+		WithArgs(2.5, int64(42), false, "", int64(0), false).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "frozen_balance", "checkin_used"}).AddRow(7.5, 0.0, 2.5, 0.0))
 	mock.ExpectCommit()
 
@@ -368,7 +417,7 @@ func TestReserveUsageBillingBatchImageBalance_UsesCheckinBalanceFirst(t *testing
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(reserveBatchImageHoldSQL).
-		WithArgs(10.0, int64(42), true, "batch-1", int64(7)).
+		WithArgs(10.0, int64(42), true, "batch-1", int64(7), false).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "checkin_balance", "frozen_balance", "checkin_used"}).AddRow(95.0, 5.0, 10.0, 5.0))
 	mock.ExpectCommit()
 
@@ -393,7 +442,7 @@ func TestReserveUsageBillingBatchImageBalance_InsufficientBalance(t *testing.T) 
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	mock.ExpectQuery(reserveBatchImageHoldSQL).
-		WithArgs(10.0, int64(42), false, "", int64(0)).
+		WithArgs(10.0, int64(42), false, "", int64(0), false).
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectQuery(userExistsForBillingSQL).
 		WithArgs(int64(42)).

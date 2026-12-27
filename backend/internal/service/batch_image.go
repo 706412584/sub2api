@@ -106,6 +106,7 @@ type BatchImageJob struct {
 	AccountID             *int64
 	Provider              string
 	CheckinBalanceAllowed bool
+	CheckinBalanceOnly    bool
 	Model                 string
 	TaskName              string
 	ParentBatchID         *string
@@ -167,6 +168,7 @@ type CreateBatchImageJobParams struct {
 	AccountID             *int64
 	Provider              string
 	CheckinBalanceAllowed bool
+	CheckinBalanceOnly    bool
 	Model                 string
 	TaskName              string
 	ParentBatchID         *string

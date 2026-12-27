@@ -117,6 +117,7 @@ const modeOptions = computed<SelectOption[]>(() => [
   { value: 'off', label: t('checkin.groupModeOff') },
   { value: 'whitelist', label: t('checkin.groupModeWhitelist') },
   { value: 'all', label: t('checkin.groupModeAll') },
+  { value: 'only', label: t('checkin.groupModeOnly') },
 ])
 
 const filteredResults = computed(() =>
@@ -125,7 +126,7 @@ const filteredResults = computed(() =>
 
 function handleModeChange(value: string | number | boolean | null | undefined) {
   const mode = String(value ?? 'off')
-  if (mode !== 'off' && mode !== 'whitelist' && mode !== 'all') return
+  if (mode !== 'off' && mode !== 'whitelist' && mode !== 'all' && mode !== 'only') return
   emit('update:mode', mode)
 }
 

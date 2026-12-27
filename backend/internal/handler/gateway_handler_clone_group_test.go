@@ -16,12 +16,13 @@ func TestCloneAPIKeyWithGroup_FailsClosedForCheckinBalanceOnGroupSwitch(t *testi
 		UserID:  2,
 		GroupID: &originalGroupID,
 		Group:   &service.Group{ID: originalGroupID},
-		User:    &service.User{ID: 2, CheckinBalanceAllowed: true},
+		User:    &service.User{ID: 2, CheckinBalanceAllowed: true, CheckinBalanceOnly: true},
 	}
 
 	sameGroupClone := cloneAPIKeyWithGroup(apiKey, &service.Group{ID: originalGroupID})
 	require.NotNil(t, sameGroupClone)
 	require.True(t, sameGroupClone.User.CheckinBalanceAllowed)
+	require.True(t, sameGroupClone.User.CheckinBalanceOnly)
 	require.True(t, apiKey.User.CheckinBalanceAllowed)
 
 	fallbackGroup := &service.Group{ID: 20}
@@ -29,7 +30,9 @@ func TestCloneAPIKeyWithGroup_FailsClosedForCheckinBalanceOnGroupSwitch(t *testi
 	require.NotNil(t, fallbackClone)
 	require.Equal(t, int64(20), *fallbackClone.GroupID)
 	require.False(t, fallbackClone.User.CheckinBalanceAllowed)
+	require.False(t, fallbackClone.User.CheckinBalanceOnly)
 	require.True(t, apiKey.User.CheckinBalanceAllowed, "original API key must not be mutated")
+	require.True(t, apiKey.User.CheckinBalanceOnly, "original API key must not be mutated")
 	require.NotSame(t, apiKey.User, fallbackClone.User)
 }
 

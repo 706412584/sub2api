@@ -666,7 +666,7 @@ export interface Group {
 
 
 export type GrokMessagesProtocol = 'chat_completions' | 'responses'
-export type CheckinBalanceMode = 'off' | 'whitelist' | 'all'
+export type CheckinBalanceMode = 'off' | 'whitelist' | 'all' | 'only'
 
 export type GroupPromptPolicyEndpoint = 'chat_completions' | 'messages' | 'responses'
 export type GroupPromptPolicyTarget = 'system' | 'instructions' | 'message_text'

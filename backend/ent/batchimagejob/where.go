@@ -84,6 +84,11 @@ func CheckinBalanceAllowed(v bool) predicate.BatchImageJob {
 	return predicate.BatchImageJob(sql.FieldEQ(FieldCheckinBalanceAllowed, v))
 }
 
+// CheckinBalanceOnly applies equality check predicate on the "checkin_balance_only" field. It's identical to CheckinBalanceOnlyEQ.
+func CheckinBalanceOnly(v bool) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldEQ(FieldCheckinBalanceOnly, v))
+}
+
 // Model applies equality check predicate on the "model" field. It's identical to ModelEQ.
 func Model(v string) predicate.BatchImageJob {
 	return predicate.BatchImageJob(sql.FieldEQ(FieldModel, v))
@@ -537,6 +542,16 @@ func CheckinBalanceAllowedEQ(v bool) predicate.BatchImageJob {
 // CheckinBalanceAllowedNEQ applies the NEQ predicate on the "checkin_balance_allowed" field.
 func CheckinBalanceAllowedNEQ(v bool) predicate.BatchImageJob {
 	return predicate.BatchImageJob(sql.FieldNEQ(FieldCheckinBalanceAllowed, v))
+}
+
+// CheckinBalanceOnlyEQ applies the EQ predicate on the "checkin_balance_only" field.
+func CheckinBalanceOnlyEQ(v bool) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldEQ(FieldCheckinBalanceOnly, v))
+}
+
+// CheckinBalanceOnlyNEQ applies the NEQ predicate on the "checkin_balance_only" field.
+func CheckinBalanceOnlyNEQ(v bool) predicate.BatchImageJob {
+	return predicate.BatchImageJob(sql.FieldNEQ(FieldCheckinBalanceOnly, v))
 }
 
 // ModelEQ applies the EQ predicate on the "model" field.

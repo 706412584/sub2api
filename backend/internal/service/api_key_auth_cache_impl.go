@@ -336,10 +336,14 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 		return nil
 	}
 	checkinBalanceAllowed := false
+	checkinBalanceOnly := false
 	if apiKey.Group != nil {
 		switch NormalizeCheckinBalanceMode(apiKey.Group.CheckinBalanceMode) {
 		case CheckinBalanceModeAll:
 			checkinBalanceAllowed = true
+		case CheckinBalanceModeOnly:
+			checkinBalanceAllowed = true
+			checkinBalanceOnly = true
 		case CheckinBalanceModeWhitelist:
 			if whitelistRepo, ok := s.groupRepo.(GroupCheckinBalanceWhitelistRepository); ok && whitelistRepo != nil && apiKey.Group.ID > 0 {
 				allowed, err := whitelistRepo.IsCheckinBalanceWhitelisted(ctx, apiKey.Group.ID, apiKey.UserID)
@@ -384,6 +388,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			TotalRecharged:             apiKey.User.TotalRecharged,
 			RPMLimit:                   apiKey.User.RPMLimit,
 			CheckinBalanceAllowed:      checkinBalanceAllowed,
+			CheckinBalanceOnly:         checkinBalanceOnly,
 		},
 	}
 
@@ -506,6 +511,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			UserGroupRPMOverride:        snapshot.User.UserGroupRPMOverride,
 			UserGroupRPMOverrideGroupID: snapshot.User.UserGroupRPMOverrideGroupID,
 			CheckinBalanceAllowed:       snapshot.User.CheckinBalanceAllowed,
+			CheckinBalanceOnly:          snapshot.User.CheckinBalanceOnly,
 		},
 	}
 	if snapshot.Group != nil {

@@ -191,7 +191,7 @@ type CreateGroupRequest struct {
 	Platform                       string                        `json:"platform" binding:"omitempty,group_platform"`
 	RateMultiplier                 float64                       `json:"rate_multiplier"`
 	IsExclusive                    bool                          `json:"is_exclusive"`
-	CheckinBalanceMode             string                        `json:"checkin_balance_mode" binding:"omitempty,oneof=off whitelist all"`
+	CheckinBalanceMode             string                        `json:"checkin_balance_mode" binding:"omitempty,oneof=off whitelist all only"`
 	CheckinBalanceWhitelistUserIDs []int64                       `json:"checkin_balance_whitelist_user_ids"`
 	SubscriptionType               string                        `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
 	DailyLimitUSD                  optionalLimitField            `json:"daily_limit_usd"`
@@ -281,7 +281,7 @@ type UpdateGroupRequest struct {
 	Platform                       string                         `json:"platform" binding:"omitempty,group_platform"`
 	RateMultiplier                 *float64                       `json:"rate_multiplier"`
 	IsExclusive                    *bool                          `json:"is_exclusive"`
-	CheckinBalanceMode             *string                        `json:"checkin_balance_mode" binding:"omitempty,oneof=off whitelist all"`
+	CheckinBalanceMode             *string                        `json:"checkin_balance_mode" binding:"omitempty,oneof=off whitelist all only"`
 	CheckinBalanceWhitelistUserIDs *[]int64                       `json:"checkin_balance_whitelist_user_ids"`
 	Status                         string                         `json:"status" binding:"omitempty,oneof=active inactive"`
 	SubscriptionType               string                         `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`

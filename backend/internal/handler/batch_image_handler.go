@@ -315,6 +315,7 @@ func batchImageOwnerFromContext(c *gin.Context) (service.BatchImageOwner, bool) 
 		APIKeyID:              apiKey.ID,
 		GroupID:               apiKey.GroupID,
 		CheckinBalanceAllowed: apiKey.User != nil && apiKey.User.CheckinBalanceAllowed,
+		CheckinBalanceOnly:    apiKey.User != nil && apiKey.User.CheckinBalanceOnly,
 	}, true
 }
 

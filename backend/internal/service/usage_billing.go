@@ -45,6 +45,9 @@ type UsageBillingCommand struct {
 	// AllowCheckinBalance indicates the request group allows spending the user's
 	// dedicated check-in balance before the general balance.
 	AllowCheckinBalance bool
+	// CheckinBalanceOnly restricts spending to the dedicated check-in balance only;
+	// the general balance must not be checked or deducted.
+	CheckinBalanceOnly bool
 
 	// AccountQuotaHasDailyLimit / AccountQuotaHasWeeklyLimit 记录构造命令时账号是否设置了日/周上限，
 	// 只用于选择账号配额累加语句，不参与幂等指纹；实际累加哪些维度以数据库中的账号配置为准。
@@ -191,6 +194,7 @@ type BatchImageBalanceHoldCommand struct {
 	HoldAmount          float64
 	ActualAmount        float64
 	AllowCheckinBalance bool
+	CheckinBalanceOnly  bool
 }
 
 func (c *BatchImageBalanceHoldCommand) Normalize() {

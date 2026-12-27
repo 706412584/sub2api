@@ -58,6 +58,66 @@ func TestCheckBillingEligibility_UsesCheckinBalanceOnlyWhenAllowed(t *testing.T)
 	require.ErrorIs(t, err, ErrInsufficientBalance)
 }
 
+func TestCheckBillingEligibility_CheckinOnlyIgnoresGeneralBalance(t *testing.T) {
+	t.Run("general balance cannot satisfy checkin-only group", func(t *testing.T) {
+		base := &balanceEligibilityCacheStub{balance: 100}
+		cache := &checkinBalanceCacheStub{balanceEligibilityCacheStub: base, checkinBalance: 0}
+		cfg := &config.Config{}
+		cfg.Billing.MinimumBalanceReserve = 0.01
+		svc := NewBillingCacheService(cache, nil, nil, nil, nil, nil, cfg, nil)
+		t.Cleanup(svc.Stop)
+
+		err := svc.CheckBillingEligibility(context.Background(), &User{
+			ID:                    1,
+			CheckinBalanceAllowed: true,
+			CheckinBalanceOnly:    true,
+		}, nil, nil, nil, "")
+		require.ErrorIs(t, err, ErrInsufficientBalance)
+	})
+
+	t.Run("checkin balance alone satisfies checkin-only group", func(t *testing.T) {
+		base := &balanceEligibilityCacheStub{balance: 0}
+		cache := &checkinBalanceCacheStub{balanceEligibilityCacheStub: base, checkinBalance: 1}
+		cfg := &config.Config{}
+		cfg.Billing.MinimumBalanceReserve = 0.01
+		svc := NewBillingCacheService(cache, nil, nil, nil, nil, nil, cfg, nil)
+		t.Cleanup(svc.Stop)
+
+		err := svc.CheckBillingEligibility(context.Background(), &User{
+			ID:                    1,
+			CheckinBalanceAllowed: true,
+			CheckinBalanceOnly:    true,
+		}, nil, nil, nil, "")
+		require.NoError(t, err)
+	})
+}
+
+func TestSyncBalanceCacheAfterDeduction_CheckinOnlyDoesNotDeductGeneralBalance(t *testing.T) {
+	base := &balanceEligibilityCacheStub{balance: 1}
+	cache := &checkinBalanceCacheStub{balanceEligibilityCacheStub: base, checkinBalance: 1}
+	cfg := &config.Config{}
+	cfg.Billing.MinimumBalanceReserve = 0.01
+	svc := NewBillingCacheService(cache, nil, nil, nil, nil, nil, cfg, nil)
+	t.Cleanup(svc.Stop)
+
+	newBalance := 1.0
+	newCheckin := 0.4
+	syncBalanceCacheAfterDeduction(context.Background(), &postUsageBillingParams{
+		Cost: &CostBreakdown{ActualCost: 0.6},
+		User: &User{ID: 1, CheckinBalanceAllowed: true, CheckinBalanceOnly: true},
+	}, &billingDeps{billingCacheService: svc}, &UsageBillingApplyResult{
+		NewBalance:         &newBalance,
+		NewCheckinBalance:  &newCheckin,
+		CheckinBalanceUsed: 0.6,
+	})
+
+	require.Equal(t, int64(1), cache.checkinDeductCalls.Load())
+	require.InDelta(t, 0.6, cache.checkinDeductTotal.Load().(float64), 1e-9)
+	time.Sleep(30 * time.Millisecond)
+	require.Equal(t, int64(0), base.deductCalls.Load())
+	require.Equal(t, int64(0), cache.checkinSetCalls.Load())
+}
+
 func TestSyncBalanceCacheAfterDeduction_SplitsCheckinAndMainBalance(t *testing.T) {
 	base := &balanceEligibilityCacheStub{balance: 1}
 	cache := &checkinBalanceCacheStub{balanceEligibilityCacheStub: base, checkinBalance: 1}
