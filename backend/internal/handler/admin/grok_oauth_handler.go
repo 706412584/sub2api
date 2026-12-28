@@ -343,6 +343,8 @@ type GrokSSOToOAuthRequest struct {
 	RateMultiplier     *float64       `json:"rate_multiplier"`
 	ExpiresAt          *int64         `json:"expires_at"`
 	AutoPauseOnExpired *bool          `json:"auto_pause_on_expired"`
+	TurnLimitEnabled   *bool          `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns  *int           `json:"turn_limit_max_turns"`
 }
 
 type GrokSSOToOAuthItemResult struct {
@@ -456,6 +458,8 @@ func (h *GrokOAuthHandler) createAccountFromSSOToken(ctx context.Context, req Gr
 		GroupIDs:           append([]int64(nil), req.GroupIDs...),
 		ExpiresAt:          expiresAt,
 		AutoPauseOnExpired: autoPauseOnExpired,
+		TurnLimitEnabled:   req.TurnLimitEnabled,
+		TurnLimitMaxTurns:  req.TurnLimitMaxTurns,
 	})
 	if err != nil {
 		return grokSSOImportWorkerResult{item: GrokSSOToOAuthItemResult{Index: index, Name: name, Email: tokenInfo.Email, Error: grokSSOImportErrorMessage(err)}}

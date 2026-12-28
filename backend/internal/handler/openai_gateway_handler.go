@@ -793,6 +793,10 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		}
 		return requestPayloadHashValue
 	}
+	turnLimit := newAccountTurnLimitTracker(body, service.RequestTurnLimitProtocolResponses)
+	if legacyCompact {
+		turnLimit.skip = true
+	}
 
 	for {
 		// Streaming Forward intentionally detaches the upstream request so usage can
@@ -874,6 +878,10 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				h.handleStreamingAwareError(c, cls.Status, cls.ErrType, cls.Message, streamStarted)
 				return
 			}
+			if lastFailoverErr == nil && !lastPolicyFailure.denied() && turnLimit.OnlyBlocked(failedAccountIDs) {
+				h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolResponses, turnLimit.Limit(), streamStarted)
+				return
+			}
 			if lastFailoverErr != nil {
 				h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
 			} else if lastPolicyFailure.denied() {
@@ -907,6 +915,11 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			zap.Float64("load_skew", scheduleDecision.LoadSkew),
 		)
 		account := selection.Account
+		if _, blocked := turnLimit.Blocked(account); blocked {
+			releaseCompositePoolSelection(selection)
+			failedAccountIDs[account.ID] = struct{}{}
+			continue
+		}
 		if videoRead && (!h.gatewayService.IsCodexVideoReadBridgeEnabled(selectionCtx, account, apiKey) || h.gatewayService.IsOpenAIOAuthRoutedToPlugin(account)) {
 			failedAccountIDs[account.ID] = struct{}{}
 			if selection.ReleaseFunc != nil {
@@ -1654,6 +1667,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	poolDenials := newCompositePoolPlatformDenials()
 	var lastPolicyFailure compositePoolAttemptPolicyFailure
 	selectionCtx := c.Request.Context()
+	turnLimit := newAccountTurnLimitTracker(body, service.RequestTurnLimitProtocolAnthropic)
 
 	for {
 		if failoverClientGone(c) {
@@ -1698,6 +1712,10 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 					return
 				}
 			} else {
+				if lastFailoverErr == nil && !lastPolicyFailure.denied() && turnLimit.OnlyBlocked(failedAccountIDs) {
+					h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolAnthropic, turnLimit.Limit(), streamStarted)
+					return
+				}
 				if lastFailoverErr != nil {
 					h.handleAnthropicFailoverExhausted(c, lastFailoverErr, streamStarted)
 				} else if lastPolicyFailure.denied() {
@@ -1720,6 +1738,11 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			return
 		}
 		account := selection.Account
+		if _, blocked := turnLimit.Blocked(account); blocked {
+			releaseCompositePoolSelection(selection)
+			failedAccountIDs[account.ID] = struct{}{}
+			continue
+		}
 		if rejectSelectedAccountIfModerated(c, account.ID, selectionReleaseFunc(selection), h.anthropicSecurityAuditError) {
 			return
 		}
@@ -3456,6 +3479,8 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	var lastFailoverErr *service.UpstreamFailoverError
 	var oauth429FailoverState service.OpenAIOAuth429FailoverState
 	wsAttemptMessage := append([]byte(nil), firstMessage...)
+	wsTurnLimit := newAccountTurnLimitTracker(wsAttemptMessage, service.RequestTurnLimitProtocolResponses)
+	var wsCompletedTurns atomic.Int64
 	waitForWSSameAccountRetry := func(account *service.Account, failoverErr *service.UpstreamFailoverError) bool {
 		if account == nil || !wsSameAccountRetryAllowed(account, failoverErr, sameAccountRetryCount[account.ID]) {
 			return false
@@ -3562,6 +3587,10 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				zap.Error(openAICompatibleSelectionErrorForLog(err, requestPlatform)),
 				zap.Int("excluded_account_count", len(failedAccountIDs)),
 			)
+			if lastFailoverErr == nil && wsTurnLimit.OnlyBlocked(failedAccountIDs) {
+				closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "model turn limit reached")
+				return
+			}
 			if lastFailoverErr != nil {
 				closeOpenAIWSFailoverExhausted(c, wsConn, lastFailoverErr)
 			} else {
@@ -3579,6 +3608,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		}
 
 		account := selection.Account
+		if _, blocked := wsTurnLimit.Blocked(account); blocked {
+			releaseCompositePoolSelection(selection)
+			failedAccountIDs[account.ID] = struct{}{}
+			continue
+		}
 		wsAttemptCtx := ctx
 		if compositePoolAttemptPolicyApplies(c, apiKey) {
 			attemptPolicyWS := evaluateCompositePoolAttemptPolicy(
@@ -3756,6 +3790,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "billing check failed")
 			return
 		}
+		accountTurnLimit := 0
+		accountInitialTurns := 0
+		if account.IsTurnLimitEnabled() {
+			accountTurnLimit = account.GetTurnLimitMaxTurns()
+			accountInitialTurns = wsTurnLimit.Turns()
+		}
 		hooks := &service.OpenAIWSIngressHooks{
 			ClientLifecycleContext:      clientLifecycleCtx,
 			InitialRequestModel:         reqModel,
@@ -3773,6 +3813,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				// BeforeTurn 中保留同一检查作为防御式兜底。
 				if cyberBlockedThisConn && !h.cyberPolicyLogOnly(c, apiKey) {
 					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, cyberSessionBlockedClientMsg, nil)
+				}
+				if accountTurnLimit > 0 && accountInitialTurns+int(wsCompletedTurns.Load()) >= accountTurnLimit {
+					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "model turn limit reached", nil)
 				}
 				if turn == 1 {
 					return nil
@@ -3886,6 +3929,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				return checkSimpleModeTurnBilling(wsAttemptCtx)
 			},
 			AfterTurn: func(turn int, result *service.OpenAIForwardResult, turnErr error) {
+				if turnErr == nil {
+					wsCompletedTurns.Add(1)
+				}
 				turnStart := getTurnStart(turn)
 				cyberBlockBody := takeCyberTurnBody(turn)
 				// 每次 attempt 都清 cyber mark；failover 链结束前保留 recorded guard，

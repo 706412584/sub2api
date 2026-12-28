@@ -51,6 +51,8 @@ type CodebuddyOAuthCreateRequest struct {
 	Priority             *int     `json:"priority"`
 	RateMultiplier       *float64 `json:"rate_multiplier"`
 	LoadFactor           *int     `json:"load_factor"`
+	TurnLimitEnabled     *bool    `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns    *int     `json:"turn_limit_max_turns"`
 	GroupIDs             []int64  `json:"group_ids"`
 	SkipDefaultGroupBind *bool    `json:"skip_default_group_bind"`
 }
@@ -118,6 +120,8 @@ func (h *CodebuddyOAuthHandler) CreateAccountFromLogin(c *gin.Context) {
 		priority:             req.Priority,
 		rateMultiplier:       req.RateMultiplier,
 		loadFactor:           req.LoadFactor,
+		turnLimitEnabled:     req.TurnLimitEnabled,
+		turnLimitMaxTurns:    req.TurnLimitMaxTurns,
 		groupIDs:             req.GroupIDs,
 		skipDefaultGroupBind: req.SkipDefaultGroupBind,
 	})

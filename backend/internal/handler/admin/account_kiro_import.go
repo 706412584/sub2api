@@ -26,6 +26,8 @@ type KiroImportRequest struct {
 	LoadFactor           *int     `json:"load_factor"`
 	ExpiresAt            *int64   `json:"expires_at"`
 	AutoPauseOnExpired   *bool    `json:"auto_pause_on_expired"`
+	TurnLimitEnabled     *bool    `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns    *int     `json:"turn_limit_max_turns"`
 	SkipDefaultGroupBind *bool    `json:"skip_default_group_bind"`
 }
 
@@ -645,6 +647,8 @@ func (h *AccountHandler) importKiroAccounts(ctx context.Context, req KiroImportR
 		if req.AutoPauseOnExpired != nil {
 			createReq.AutoPauseOnExpired = req.AutoPauseOnExpired
 		}
+		createReq.TurnLimitEnabled = req.TurnLimitEnabled
+		createReq.TurnLimitMaxTurns = req.TurnLimitMaxTurns
 
 		// Bind groups
 		if len(req.GroupIDs) > 0 {

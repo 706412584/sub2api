@@ -895,6 +895,8 @@ export interface KiroCreateAccountRequest {
   load_factor?: number | null
   expires_at?: number | null
   auto_pause_on_expired?: boolean
+  turn_limit_enabled?: boolean
+  turn_limit_max_turns?: number
   skip_default_group_bind?: boolean
   confirm_mixed_channel_risk?: boolean
 }
@@ -911,6 +913,8 @@ export interface KiroBuilderIDCreateAccountRequest {
   load_factor?: number | null
   expires_at?: number | null
   auto_pause_on_expired?: boolean
+  turn_limit_enabled?: boolean
+  turn_limit_max_turns?: number
   skip_default_group_bind?: boolean
   confirm_mixed_channel_risk?: boolean
 }
@@ -928,6 +932,8 @@ export interface KiroAPIKeyCreateAccountRequest {
   rate_multiplier?: number
   load_factor?: number | null
   group_ids?: number[]
+  turn_limit_enabled?: boolean
+  turn_limit_max_turns?: number
   skip_default_group_bind?: boolean
   confirm_mixed_channel_risk?: boolean
 }
@@ -995,6 +1001,8 @@ export interface CodebuddyOAuthCreateAccountRequest {
   priority?: number
   rate_multiplier?: number
   load_factor?: number | null
+  turn_limit_enabled?: boolean
+  turn_limit_max_turns?: number
   skip_default_group_bind?: boolean
 }
 

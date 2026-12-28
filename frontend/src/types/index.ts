@@ -1492,6 +1492,8 @@ export interface Account {
   last_used_at: string | null
   expires_at: number | null
   auto_pause_on_expired: boolean
+  turn_limit_enabled: boolean
+  turn_limit_max_turns: number
   created_at: string
   updated_at: string
   proxy?: Proxy
@@ -1814,6 +1816,8 @@ export interface CreateAccountRequest {
   group_ids?: number[]
   expires_at?: number | null
   auto_pause_on_expired?: boolean
+  turn_limit_enabled?: boolean
+  turn_limit_max_turns?: number
   upstream_billing_probe_enabled?: boolean
   upstream_billing_group_sync_enabled?: boolean
   confirm_mixed_channel_risk?: boolean
@@ -1835,6 +1839,8 @@ export interface UpdateAccountRequest {
   group_ids?: number[]
   expires_at?: number | null
   auto_pause_on_expired?: boolean
+  turn_limit_enabled?: boolean
+  turn_limit_max_turns?: number
   upstream_billing_probe_enabled?: boolean
   upstream_billing_group_sync_enabled?: boolean
   upstream_billing_rate_sync_enabled?: boolean
@@ -1964,6 +1970,8 @@ export interface CodexSessionImportRequest {
   load_factor?: number | null
   expires_at?: number | null
   auto_pause_on_expired?: boolean
+  turn_limit_enabled?: boolean
+  turn_limit_max_turns?: number
   credential_extras?: Record<string, unknown>
   extra?: Record<string, unknown>
   update_existing?: boolean
@@ -1983,6 +1991,8 @@ export interface OpenAICodexPATCreateRequest {
   load_factor?: number | null
   expires_at?: number | null
   auto_pause_on_expired?: boolean
+  turn_limit_enabled?: boolean
+  turn_limit_max_turns?: number
   credential_extras?: Record<string, unknown>
   extra?: Record<string, unknown>
   skip_default_group_bind?: boolean

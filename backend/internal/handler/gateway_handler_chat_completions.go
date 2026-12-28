@@ -220,6 +220,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 		return
 	}
 	poolDenials := newCompositePoolPlatformDenials()
+	turnLimit := newAccountTurnLimitTracker(body, service.RequestTurnLimitProtocolChatCompletions)
 	// 委派 CC 链的 promptCacheKey 语义对齐 OpenAI handler CC 路径（headers →
 	// prompt_cache_key 提取，仅池激活时计算，非池请求不新增解析）。
 	var poolPromptCacheKey string
@@ -268,9 +269,14 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 				h.chatCompletionsErrorResponse(c, cls.Status, cls.ErrType, cls.Message)
 				return
 			}
+			if fs.LastFailoverErr == nil && !lastPolicyFailure.denied() && turnLimit.OnlyBlocked(fs.FailedAccountIDs) {
+				h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolChatCompletions, turnLimit.Limit(), streamStarted)
+				return
+			}
 			action := fs.HandleSelectionExhausted(c.Request.Context())
 			switch action {
 			case FailoverContinue:
+				turnLimit.Restore(fs.FailedAccountIDs)
 				continue
 			case FailoverCanceled:
 				failoverClientGone(c)
@@ -297,6 +303,12 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 		}
 		account := selection.Account
 		stickyGuard.RecordSelection(schedAPIKey.GroupID, selection)
+		if _, blocked := turnLimit.Blocked(account); blocked {
+			releaseCompositePoolSelection(selection)
+			h.gatewayService.ReleaseAccountSession(context.Background(), account, selectionSessionHash)
+			fs.FailedAccountIDs[account.ID] = struct{}{}
+			continue
+		}
 		if rejectSelectedAccountIfModerated(c, account.ID, selectionReleaseFunc(selection), h.openAISecurityAuditError) {
 			return
 		}

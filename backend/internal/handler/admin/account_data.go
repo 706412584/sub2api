@@ -450,6 +450,18 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 		if len(groupIDs) > 0 {
 			skipBind = true
 		}
+		var turnLimitEnabled *bool
+		if raw, ok := item.Extra[service.AccountTurnLimitEnabledExtraKey]; ok {
+			if enabled, ok := raw.(bool); ok {
+				turnLimitEnabled = &enabled
+			}
+		}
+		var turnLimitMaxTurns *int
+		if raw, ok := item.Extra[service.AccountTurnLimitMaxTurnsExtraKey]; ok {
+			if maxTurns := service.ParseExtraInt(raw); maxTurns > 0 {
+				turnLimitMaxTurns = &maxTurns
+			}
+		}
 		accountInput := &service.CreateAccountInput{
 			Name:                 item.Name,
 			Notes:                item.Notes,
@@ -464,6 +476,8 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 			GroupIDs:             groupIDs,
 			ExpiresAt:            item.ExpiresAt,
 			AutoPauseOnExpired:   item.AutoPauseOnExpired,
+			TurnLimitEnabled:     turnLimitEnabled,
+			TurnLimitMaxTurns:    turnLimitMaxTurns,
 			SkipDefaultGroupBind: skipBind,
 		}
 

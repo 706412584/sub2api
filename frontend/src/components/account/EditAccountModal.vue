@@ -2994,6 +2994,48 @@
         </div>
       </div>
 
+      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label class="input-label mb-0">{{ t('admin.accounts.turnLimitEnabled') }}</label>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.accounts.turnLimitEnabledDesc') }}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="account-turn-limit-toggle"
+            role="switch"
+            :aria-checked="turnLimitEnabled"
+            @click="turnLimitEnabled = !turnLimitEnabled"
+            :class="[
+              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
+              turnLimitEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+            ]"
+          >
+            <span
+              :class="[
+                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                turnLimitEnabled ? 'translate-x-5' : 'translate-x-0'
+              ]"
+            />
+          </button>
+        </div>
+        <div v-if="turnLimitEnabled" class="mt-3">
+          <label class="input-label">{{ t('admin.accounts.turnLimitMaxTurns') }}</label>
+          <input
+            v-model.number="turnLimitMaxTurns"
+            type="number"
+            min="1"
+            max="10000"
+            class="input"
+            data-testid="account-turn-limit-max-turns"
+            @input="turnLimitMaxTurns = (turnLimitMaxTurns && turnLimitMaxTurns >= 1) ? Math.min(10000, Math.trunc(turnLimitMaxTurns)) : 95"
+          />
+          <p class="input-hint">{{ t('admin.accounts.turnLimitMaxTurnsHint') }}</p>
+        </div>
+      </div>
+
       <div
         v-if="account?.platform === 'openai'"
         class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4"
@@ -4375,6 +4417,8 @@ const loadGrokMediaEligibility = async (accountID: number): Promise<GrokMediaEli
 
 const interceptWarmupRequests = ref(false)
 const autoPauseOnExpired = ref(false)
+const turnLimitEnabled = ref(false)
+const turnLimitMaxTurns = ref(95)
 const autoPause5hThreshold = ref<number | null>(null)
 const autoPause7dThreshold = ref<number | null>(null)
 const autoPause5hDisabled = ref(false)
@@ -5025,6 +5069,11 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   const credentials = newAccount.credentials as Record<string, unknown> | undefined
   interceptWarmupRequests.value = credentials?.intercept_warmup_requests === true
   autoPauseOnExpired.value = newAccount.auto_pause_on_expired === true
+  turnLimitEnabled.value = newAccount.turn_limit_enabled === true
+  turnLimitMaxTurns.value =
+    typeof newAccount.turn_limit_max_turns === 'number' && newAccount.turn_limit_max_turns >= 1
+      ? Math.min(10000, Math.trunc(newAccount.turn_limit_max_turns))
+      : 95
   editVertexProjectId.value = ''
   editVertexClientEmail.value = ''
   editVertexLocation.value = 'us-central1'
@@ -6177,6 +6226,12 @@ const handleSubmit = async () => {
       updatePayload.load_factor = 0
     }
     updatePayload.auto_pause_on_expired = autoPauseOnExpired.value
+    updatePayload.turn_limit_enabled = turnLimitEnabled.value
+    const turnLimitTurns = Number(turnLimitMaxTurns.value)
+    updatePayload.turn_limit_max_turns =
+      Number.isFinite(turnLimitTurns) && turnLimitTurns >= 1
+        ? Math.min(10000, Math.trunc(turnLimitTurns))
+        : 95
     if (props.account.type === 'apikey') {
       if (form.name === props.account.name) delete updatePayload.name
       if (form.notes === (props.account.notes || '')) delete updatePayload.notes

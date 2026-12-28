@@ -187,6 +187,8 @@ type OpenAICodexPATCreateRequest struct {
 	LoadFactor              *int           `json:"load_factor"`
 	ExpiresAt               *int64         `json:"expires_at"`
 	AutoPauseOnExpired      *bool          `json:"auto_pause_on_expired"`
+	TurnLimitEnabled        *bool          `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns       *int           `json:"turn_limit_max_turns"`
 	CredentialExtras        map[string]any `json:"credential_extras"`
 	Extra                   map[string]any `json:"extra"`
 	SkipDefaultGroupBind    *bool          `json:"skip_default_group_bind"`
@@ -467,6 +469,8 @@ func (h *OpenAIOAuthHandler) CreateAccountFromCodexPAT(c *gin.Context) {
 		GroupIDs:              req.GroupIDs,
 		ExpiresAt:             req.ExpiresAt,
 		AutoPauseOnExpired:    req.AutoPauseOnExpired,
+		TurnLimitEnabled:      req.TurnLimitEnabled,
+		TurnLimitMaxTurns:     req.TurnLimitMaxTurns,
 		SkipDefaultGroupBind:  skipDefaultGroupBind,
 		SkipMixedChannelCheck: req.ConfirmMixedChannelRisk != nil && *req.ConfirmMixedChannelRisk,
 	})

@@ -256,6 +256,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		return
 	}
 	poolDenials := newCompositePoolPlatformDenials()
+	turnLimit := newAccountTurnLimitTracker(body, service.RequestTurnLimitProtocolResponses)
 
 	// 3. Account selection + failover loop
 	fs := NewFailoverState(h.maxAccountSwitches, false)
@@ -299,9 +300,14 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 				h.responsesErrorResponse(c, cls.Status, cls.ErrType, cls.Message)
 				return
 			}
+			if fs.LastFailoverErr == nil && !lastPolicyFailure.denied() && turnLimit.OnlyBlocked(fs.FailedAccountIDs) {
+				h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolResponses, turnLimit.Limit(), streamStarted)
+				return
+			}
 			action := fs.HandleSelectionExhausted(requestCtx)
 			switch action {
 			case FailoverContinue:
+				turnLimit.Restore(fs.FailedAccountIDs)
 				continue
 			case FailoverCanceled:
 				failoverClientGone(c)
@@ -328,6 +334,12 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		}
 		account := selection.Account
 		stickyGuard.RecordSelection(schedAPIKey.GroupID, selection)
+		if _, blocked := turnLimit.Blocked(account); blocked {
+			releaseCompositePoolSelection(selection)
+			h.gatewayService.ReleaseAccountSession(context.Background(), account, selectionSessionHash)
+			fs.FailedAccountIDs[account.ID] = struct{}{}
+			continue
+		}
 		if rejectSelectedAccountIfModerated(c, account.ID, selectionReleaseFunc(selection), h.responsesSecurityAuditError) {
 			return
 		}

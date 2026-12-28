@@ -19,6 +19,8 @@ type createCodebuddyAccountParams struct {
 	priority             *int
 	rateMultiplier       *float64
 	loadFactor           *int
+	turnLimitEnabled     *bool
+	turnLimitMaxTurns    *int
 	groupIDs             []int64
 	skipDefaultGroupBind *bool
 }
@@ -75,6 +77,8 @@ func (h *CodebuddyOAuthHandler) createCodebuddyAccount(ctx context.Context, para
 		Priority:              priority,
 		RateMultiplier:        params.rateMultiplier,
 		LoadFactor:            params.loadFactor,
+		TurnLimitEnabled:      params.turnLimitEnabled,
+		TurnLimitMaxTurns:     params.turnLimitMaxTurns,
 		GroupIDs:              params.groupIDs,
 		SkipMixedChannelCheck: false,
 	}

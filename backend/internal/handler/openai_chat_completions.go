@@ -197,6 +197,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	poolDenials := newCompositePoolPlatformDenials()
 	var lastPolicyFailure compositePoolAttemptPolicyFailure
 	selectionCtx := c.Request.Context()
+	turnLimit := newAccountTurnLimitTracker(body, service.RequestTurnLimitProtocolChatCompletions)
 
 	for {
 		if failoverClientGone(c) {
@@ -236,6 +237,10 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 				h.handleStreamingAwareError(c, cls.Status, cls.ErrType, cls.Message, streamStarted)
 				return
 			} else {
+				if lastFailoverErr == nil && !lastPolicyFailure.denied() && turnLimit.OnlyBlocked(failedAccountIDs) {
+					h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolChatCompletions, turnLimit.Limit(), streamStarted)
+					return
+				}
 				if lastFailoverErr != nil {
 					h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
 				} else if lastPolicyFailure.denied() {
@@ -258,6 +263,11 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			return
 		}
 		account := selection.Account
+		if _, blocked := turnLimit.Blocked(account); blocked {
+			releaseCompositePoolSelection(selection)
+			failedAccountIDs[account.ID] = struct{}{}
+			continue
+		}
 		if rejectSelectedAccountIfModerated(c, account.ID, selectionReleaseFunc(selection), h.openAISecurityAuditError) {
 			return
 		}

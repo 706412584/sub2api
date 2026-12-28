@@ -291,6 +291,16 @@ func (s *adminServiceImpl) DuplicateAccount(ctx context.Context, id int64, actor
 		expiresAt = &unix
 	}
 	autoPauseOnExpired := source.AutoPauseOnExpired
+	var turnLimitEnabled *bool
+	if _, ok := source.Extra[AccountTurnLimitEnabledExtraKey]; ok {
+		enabled := source.IsTurnLimitEnabled()
+		turnLimitEnabled = &enabled
+	}
+	var turnLimitMaxTurns *int
+	if _, ok := source.Extra[AccountTurnLimitMaxTurnsExtraKey]; ok {
+		maxTurns := source.GetTurnLimitMaxTurns()
+		turnLimitMaxTurns = &maxTurns
+	}
 	groups, groupIDs := duplicateAccountGroups(source)
 	if err := s.ValidateAccountGroupBindings(ctx, groupIDs); err != nil {
 		return nil, err
@@ -315,6 +325,8 @@ func (s *adminServiceImpl) DuplicateAccount(ctx context.Context, id int64, actor
 		GroupIDs:              groupIDs,
 		ExpiresAt:             expiresAt,
 		AutoPauseOnExpired:    &autoPauseOnExpired,
+		TurnLimitEnabled:      turnLimitEnabled,
+		TurnLimitMaxTurns:     turnLimitMaxTurns,
 		SkipDefaultGroupBind:  true,
 		SkipMixedChannelCheck: true,
 	}
@@ -512,6 +524,15 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 	delete(accountExtra, OllamaCloudUsageSnapshotExtraKey)
 	delete(accountExtra, OpenCodeGoUsageAutoRefreshExtraKey)
 	delete(accountExtra, OpenCodeGoUsageSnapshotExtraKey)
+	if accountExtra != nil {
+		delete(accountExtra, AccountTurnLimitEnabledExtraKey)
+		delete(accountExtra, AccountTurnLimitMaxTurnsExtraKey)
+	}
+	var turnLimitErr error
+	accountExtra, turnLimitErr = applyAccountTurnLimitSettings(accountExtra, input.TurnLimitEnabled, input.TurnLimitMaxTurns)
+	if turnLimitErr != nil {
+		return nil, turnLimitErr
+	}
 	accountExtra = prepareCodexFingerprintExtraForCreate(input.Platform, input.Type, accountExtra)
 	account := &Account{
 		Name:        input.Name,
@@ -833,6 +854,8 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		// 目录观察和能力 metadata 只由同步写入。表单里的旧值或注入值不能进入本次更新。
 		delete(normalizedExtra, grokObservedModelsExtraKey)
 		delete(normalizedExtra, UpstreamModelMetadataExtraKey)
+		delete(normalizedExtra, AccountTurnLimitEnabledExtraKey)
+		delete(normalizedExtra, AccountTurnLimitMaxTurnsExtraKey)
 		// 保留配额用量和专用服务受管字段，防止普通账号编辑意外覆盖。
 		for _, key := range []string{
 			"quota_used",
@@ -843,6 +866,8 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 			grokBillingExtraKey,
 			grokObservedModelsExtraKey,
 			UpstreamModelMetadataExtraKey,
+			AccountTurnLimitEnabledExtraKey,
+			AccountTurnLimitMaxTurnsExtraKey,
 			UpstreamBillingProbeEnabledExtraKey,
 			UpstreamBillingRateSyncEnabledExtraKey,
 			UpstreamBillingGroupSyncEnabledExtraKey,
@@ -880,6 +905,13 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 	}
 	if input.Extra == nil {
 		account.Extra = prepareCodexFingerprintExtraForUpdate(account, account.Extra)
+	}
+	if input.TurnLimitEnabled != nil || input.TurnLimitMaxTurns != nil {
+		updatedExtra, turnLimitErr := applyAccountTurnLimitSettings(account.Extra, input.TurnLimitEnabled, input.TurnLimitMaxTurns)
+		if turnLimitErr != nil {
+			return nil, turnLimitErr
+		}
+		account.Extra = updatedExtra
 	}
 	if groupSyncUpdate != nil && *groupSyncUpdate {
 		if requestedProbeEnabledUpdate != nil && !*requestedProbeEnabledUpdate {
@@ -1145,6 +1177,8 @@ func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id int64, upd
 	delete(updates, OllamaCloudUsageSnapshotExtraKey)
 	delete(updates, OpenCodeGoUsageAutoRefreshExtraKey)
 	delete(updates, OpenCodeGoUsageSnapshotExtraKey)
+	delete(updates, AccountTurnLimitEnabledExtraKey)
+	delete(updates, AccountTurnLimitMaxTurnsExtraKey)
 	var loadedAccount *Account
 	loadAccount := func() (*Account, error) {
 		if loadedAccount != nil {
@@ -1223,6 +1257,8 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	delete(input.Extra, OllamaCloudUsageSnapshotExtraKey)
 	delete(input.Extra, OpenCodeGoUsageAutoRefreshExtraKey)
 	delete(input.Extra, OpenCodeGoUsageSnapshotExtraKey)
+	delete(input.Extra, AccountTurnLimitEnabledExtraKey)
+	delete(input.Extra, AccountTurnLimitMaxTurnsExtraKey)
 
 	if len(input.AccountIDs) == 0 && input.Filters != nil {
 		accountIDs, err := s.ResolveBulkUpdateTargetIDs(ctx, input.Filters)

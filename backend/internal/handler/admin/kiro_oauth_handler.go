@@ -37,6 +37,8 @@ type KiroOAuthCreateRequest struct {
 	Priority                *int     `json:"priority"`
 	RateMultiplier          *float64 `json:"rate_multiplier"`
 	LoadFactor              *int     `json:"load_factor"`
+	TurnLimitEnabled        *bool    `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns       *int     `json:"turn_limit_max_turns"`
 	GroupIDs                []int64  `json:"group_ids"`
 	ExpiresAt               *int64   `json:"expires_at"`
 	AutoPauseOnExpired      *bool    `json:"auto_pause_on_expired"`
@@ -56,6 +58,8 @@ type KiroAPIKeyCreateRequest struct {
 	Priority                *int     `json:"priority"`
 	RateMultiplier          *float64 `json:"rate_multiplier"`
 	LoadFactor              *int     `json:"load_factor"`
+	TurnLimitEnabled        *bool    `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns       *int     `json:"turn_limit_max_turns"`
 	GroupIDs                []int64  `json:"group_ids"`
 	SkipDefaultGroupBind    *bool    `json:"skip_default_group_bind"`
 	ConfirmMixedChannelRisk *bool    `json:"confirm_mixed_channel_risk"`
@@ -70,6 +74,8 @@ type KiroOAuthCreateFromSessionRequest struct {
 	Priority                *int     `json:"priority"`
 	RateMultiplier          *float64 `json:"rate_multiplier"`
 	LoadFactor              *int     `json:"load_factor"`
+	TurnLimitEnabled        *bool    `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns       *int     `json:"turn_limit_max_turns"`
 	GroupIDs                []int64  `json:"group_ids"`
 	ExpiresAt               *int64   `json:"expires_at"`
 	AutoPauseOnExpired      *bool    `json:"auto_pause_on_expired"`
@@ -237,6 +243,8 @@ func (h *KiroOAuthHandler) CreateAPIKeyAccount(c *gin.Context) {
 		Priority:              priority,
 		RateMultiplier:        req.RateMultiplier,
 		LoadFactor:            req.LoadFactor,
+		TurnLimitEnabled:      req.TurnLimitEnabled,
+		TurnLimitMaxTurns:     req.TurnLimitMaxTurns,
 		GroupIDs:              req.GroupIDs,
 		SkipMixedChannelCheck: req.ConfirmMixedChannelRisk != nil && *req.ConfirmMixedChannelRisk,
 	}
@@ -320,6 +328,8 @@ func (h *KiroOAuthHandler) CreateAccountFromBuilderIDDeviceFlow(c *gin.Context) 
 		Priority:                req.Priority,
 		RateMultiplier:          req.RateMultiplier,
 		LoadFactor:              req.LoadFactor,
+		TurnLimitEnabled:        req.TurnLimitEnabled,
+		TurnLimitMaxTurns:       req.TurnLimitMaxTurns,
 		GroupIDs:                req.GroupIDs,
 		ExpiresAt:               req.ExpiresAt,
 		AutoPauseOnExpired:      req.AutoPauseOnExpired,
@@ -379,6 +389,8 @@ func (h *KiroOAuthHandler) createKiroOAuthAccount(ctx context.Context, req KiroO
 		Priority:              priority,
 		RateMultiplier:        req.RateMultiplier,
 		LoadFactor:            req.LoadFactor,
+		TurnLimitEnabled:      req.TurnLimitEnabled,
+		TurnLimitMaxTurns:     req.TurnLimitMaxTurns,
 		GroupIDs:              req.GroupIDs,
 		ExpiresAt:             req.ExpiresAt,
 		AutoPauseOnExpired:    req.AutoPauseOnExpired,

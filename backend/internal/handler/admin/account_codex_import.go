@@ -34,6 +34,8 @@ type CodexSessionImportRequest struct {
 	LoadFactor              *int           `json:"load_factor"`
 	ExpiresAt               *int64         `json:"expires_at"`
 	AutoPauseOnExpired      *bool          `json:"auto_pause_on_expired"`
+	TurnLimitEnabled        *bool          `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns       *int           `json:"turn_limit_max_turns"`
 	CredentialExtras        map[string]any `json:"credential_extras"`
 	Extra                   map[string]any `json:"extra"`
 	UpdateExisting          *bool          `json:"update_existing"`
@@ -289,6 +291,8 @@ func (h *AccountHandler) importCodexSessions(ctx context.Context, req CodexSessi
 				LoadFactor:         req.LoadFactor,
 				ExpiresAt:          effectiveExpiresAt,
 				AutoPauseOnExpired: autoPauseOnExpired,
+				TurnLimitEnabled:   req.TurnLimitEnabled,
+				TurnLimitMaxTurns:  req.TurnLimitMaxTurns,
 			}
 			if req.ProxyID != nil {
 				updateInput.ProxyID = req.ProxyID
@@ -347,6 +351,8 @@ func (h *AccountHandler) importCodexSessions(ctx context.Context, req CodexSessi
 			GroupIDs:              req.GroupIDs,
 			ExpiresAt:             effectiveExpiresAt,
 			AutoPauseOnExpired:    autoPauseOnExpired,
+			TurnLimitEnabled:      req.TurnLimitEnabled,
+			TurnLimitMaxTurns:     req.TurnLimitMaxTurns,
 			SkipDefaultGroupBind:  skipDefaultGroupBind,
 			SkipMixedChannelCheck: skipMixedChannelCheck,
 		})

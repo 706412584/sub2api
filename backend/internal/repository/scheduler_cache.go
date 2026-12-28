@@ -1712,6 +1712,9 @@ func filterSchedulerExtra(extra map[string]any) map[string]any {
 		"rpm_sticky_buffer",
 		"max_sessions",
 		"session_idle_timeout_minutes",
+		// 账号级模型轮数上限在选中账号后判定；该投影可能直接供网关选号结果使用。
+		service.AccountTurnLimitEnabledExtraKey,
+		service.AccountTurnLimitMaxTurnsExtraKey,
 		"openai_oauth_responses_websockets_v2_enabled",
 		"openai_oauth_responses_websockets_v2_mode",
 		"openai_apikey_responses_websockets_v2_enabled",

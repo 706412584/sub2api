@@ -4263,6 +4263,48 @@
       </div>
 
       <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <label class="input-label mb-0">{{ t('admin.accounts.turnLimitEnabled') }}</label>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.accounts.turnLimitEnabledDesc') }}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="create-turn-limit-toggle"
+            role="switch"
+            :aria-checked="turnLimitEnabled"
+            @click="turnLimitEnabled = !turnLimitEnabled"
+            :class="[
+              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
+              turnLimitEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+            ]"
+          >
+            <span
+              :class="[
+                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                turnLimitEnabled ? 'translate-x-5' : 'translate-x-0'
+              ]"
+            />
+          </button>
+        </div>
+        <div v-if="turnLimitEnabled" class="mt-3">
+          <label class="input-label">{{ t('admin.accounts.turnLimitMaxTurns') }}</label>
+          <input
+            v-model.number="turnLimitMaxTurns"
+            type="number"
+            min="1"
+            max="10000"
+            class="input"
+            data-testid="create-turn-limit-max-turns"
+            @input="turnLimitMaxTurns = (turnLimitMaxTurns && turnLimitMaxTurns >= 1) ? Math.min(10000, Math.trunc(turnLimitMaxTurns)) : 95"
+          />
+          <p class="input-hint">{{ t('admin.accounts.turnLimitMaxTurnsHint') }}</p>
+        </div>
+      </div>
+
+      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
         <!-- Mixed Scheduling (only for antigravity accounts) -->
         <div v-if="form.platform === 'antigravity'" class="flex items-center gap-2">
           <label class="flex cursor-pointer items-center gap-2">
@@ -4907,6 +4949,8 @@ const emit = defineEmits<{
     load_factor?: number | null
     expires_at?: number | null
     auto_pause_on_expired?: boolean
+    turn_limit_enabled?: boolean
+    turn_limit_max_turns?: number
     skip_default_group_bind?: boolean
   }]
   openCodebuddyLogin: [payload: {
@@ -4918,6 +4962,8 @@ const emit = defineEmits<{
     priority?: number
     rate_multiplier?: number
     load_factor?: number | null
+    turn_limit_enabled?: boolean
+    turn_limit_max_turns?: number
     skip_default_group_bind?: boolean
   }]
 }>()
@@ -4963,6 +5009,8 @@ const handleOpenKiroBrowserLogin = () => {
     load_factor: form.load_factor,
     expires_at: form.expires_at,
     auto_pause_on_expired: autoPauseOnExpired.value,
+    turn_limit_enabled: turnLimitEnabled.value,
+    turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
     skip_default_group_bind: true
   })
 }
@@ -4977,6 +5025,8 @@ const handleOpenCodebuddyBrowserLogin = () => {
     priority: form.priority,
     rate_multiplier: form.rate_multiplier,
     load_factor: form.load_factor,
+    turn_limit_enabled: turnLimitEnabled.value,
+    turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
     skip_default_group_bind: true
   })
 }
@@ -5419,6 +5469,12 @@ const applyGrokOAuthUpstreamConfig = (credentials: Record<string, unknown>) => {
 }
 const interceptWarmupRequests = ref(false)
 const autoPauseOnExpired = ref(true)
+const turnLimitEnabled = ref(false)
+const turnLimitMaxTurns = ref(95)
+const normalizedTurnLimitMaxTurns = computed(() => {
+  const parsed = Number(turnLimitMaxTurns.value)
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.min(10000, Math.trunc(parsed)) : 95
+})
 const openaiPassthroughEnabled = ref(false)
 const openaiPassthroughModelFilterEnabled = ref(false)
 // OpenAI Codex namespace 工具摊平兼容开关（仅 OAuth），缺省关闭即原样保留
@@ -6476,6 +6532,8 @@ const resetForm = () => {
   grokOAuthBaseUrl.value = ''
   interceptWarmupRequests.value = false
   autoPauseOnExpired.value = true
+  turnLimitEnabled.value = false
+  turnLimitMaxTurns.value = 95
   openaiPassthroughEnabled.value = false
   openaiPassthroughModelFilterEnabled.value = false
   openaiFlattenNamespacesEnabled.value = false
@@ -6817,6 +6875,8 @@ const handleCreateKiroAPIKeyAccount = async () => {
       priority: form.priority,
       rate_multiplier: form.rate_multiplier,
       load_factor: form.load_factor,
+      turn_limit_enabled: turnLimitEnabled.value,
+      turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
       group_ids: form.group_ids.length ? [...form.group_ids] : undefined,
       skip_default_group_bind: true
     })
@@ -6869,6 +6929,8 @@ const handleCreateGrokSessionAccount = async () => {
       group_ids: [...form.group_ids],
       concurrency: form.concurrency,
       priority: form.priority,
+      turn_limit_enabled: turnLimitEnabled.value,
+      turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
     }
     const created = await adminAPI.accounts.create(payload)
     createdAccountId = (created as { data?: { id?: number } })?.data?.id ?? null
@@ -7233,7 +7295,9 @@ const handleSubmit = async () => {
     extra: withUpstreamRequestIdHeader(extra),
     upstream_billing_probe_enabled: upstreamBillingAutoProbeEnabled.value,
     upstream_billing_group_sync_enabled: upstreamGroupSyncEnabled.value,
-    auto_pause_on_expired: autoPauseOnExpired.value
+    auto_pause_on_expired: autoPauseOnExpired.value,
+    turn_limit_enabled: turnLimitEnabled.value,
+    turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
   })
 }
 
@@ -7365,7 +7429,9 @@ const createAccountAndFinish = async (
     // 非 apikey 类型（bedrock/oauth）不传，后端不动作。
     upstream_billing_probe_enabled: type === 'apikey' ? upstreamBillingAutoProbeEnabled.value : undefined,
     upstream_billing_group_sync_enabled: type === 'apikey' ? upstreamGroupSyncEnabled.value : undefined,
-    auto_pause_on_expired: autoPauseOnExpired.value
+    auto_pause_on_expired: autoPauseOnExpired.value,
+    turn_limit_enabled: turnLimitEnabled.value,
+    turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
   })
 }
 
@@ -7429,7 +7495,9 @@ const handleGrokValidateRT = async (refreshTokenInput: string) => {
           rate_multiplier: form.rate_multiplier,
           group_ids: form.group_ids,
           expires_at: form.expires_at,
-          auto_pause_on_expired: autoPauseOnExpired.value
+          auto_pause_on_expired: autoPauseOnExpired.value,
+          turn_limit_enabled: turnLimitEnabled.value,
+          turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
         })
         successCount++
       } catch (error: any) {
@@ -7496,7 +7564,9 @@ const handleGrokImportSSO = async (ssoInput: string) => {
       priority: form.priority,
       rate_multiplier: form.rate_multiplier,
       expires_at: form.expires_at,
-      auto_pause_on_expired: autoPauseOnExpired.value
+      auto_pause_on_expired: autoPauseOnExpired.value,
+      turn_limit_enabled: turnLimitEnabled.value,
+      turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
     })
 
     const successCount = result.created?.length || 0
@@ -7606,7 +7676,9 @@ const handleGrokAuthorizePassword = async (emailPasswordInput: string) => {
           rate_multiplier: form.rate_multiplier,
           group_ids: form.group_ids,
           expires_at: form.expires_at,
-          auto_pause_on_expired: autoPauseOnExpired.value
+          auto_pause_on_expired: autoPauseOnExpired.value,
+          turn_limit_enabled: turnLimitEnabled.value,
+          turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
         })
         successCount++
       } catch (error: any) {
@@ -7705,7 +7777,9 @@ const handleOpenAIExchange = async (authCode: string) => {
         rate_multiplier: form.rate_multiplier,
         group_ids: form.group_ids,
         expires_at: form.expires_at,
-        auto_pause_on_expired: autoPauseOnExpired.value
+        auto_pause_on_expired: autoPauseOnExpired.value,
+        turn_limit_enabled: turnLimitEnabled.value,
+        turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
       })
       appStore.showSuccess(t('admin.accounts.accountCreated'))
     }
@@ -7811,6 +7885,8 @@ const handleOpenAIImportCodexSession = async (content: string) => {
       group_ids: form.group_ids,
       expires_at: form.expires_at,
       auto_pause_on_expired: autoPauseOnExpired.value,
+      turn_limit_enabled: turnLimitEnabled.value,
+      turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
       credential_extras: Object.keys(credentialExtras).length > 0 ? credentialExtras : undefined,
       extra: withUpstreamRequestIdHeader(extra),
       update_existing: true
@@ -7889,6 +7965,8 @@ const handleOpenAIImportCodexPAT = async (accessToken: string) => {
       group_ids: form.group_ids,
       expires_at: form.expires_at,
       auto_pause_on_expired: autoPauseOnExpired.value,
+      turn_limit_enabled: turnLimitEnabled.value,
+      turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
       credential_extras: Object.keys(credentialExtras).length > 0 ? credentialExtras : undefined,
       extra: withUpstreamRequestIdHeader(extra)
     })
@@ -7986,7 +8064,9 @@ const handleOpenAIBatchRT = async (refreshTokenInput: string, clientId?: string)
             rate_multiplier: form.rate_multiplier,
             group_ids: form.group_ids,
             expires_at: form.expires_at,
-            auto_pause_on_expired: autoPauseOnExpired.value
+            auto_pause_on_expired: autoPauseOnExpired.value,
+            turn_limit_enabled: turnLimitEnabled.value,
+            turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
           })
         }
 
@@ -8084,7 +8164,9 @@ const handleAntigravityValidateRT = async (refreshTokenInput: string) => {
           rate_multiplier: form.rate_multiplier,
           group_ids: form.group_ids,
           expires_at: form.expires_at,
-          auto_pause_on_expired: autoPauseOnExpired.value
+          auto_pause_on_expired: autoPauseOnExpired.value,
+          turn_limit_enabled: turnLimitEnabled.value,
+          turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
         })
         await adminAPI.accounts.create(createPayload)
         successCount++
@@ -8465,7 +8547,9 @@ const handleCookieAuth = async (sessionKey: string) => {
           rate_multiplier: form.rate_multiplier,
           group_ids: form.group_ids,
           expires_at: form.expires_at,
-          auto_pause_on_expired: autoPauseOnExpired.value
+          auto_pause_on_expired: autoPauseOnExpired.value,
+          turn_limit_enabled: turnLimitEnabled.value,
+          turn_limit_max_turns: normalizedTurnLimitMaxTurns.value,
         })
 
         successCount++

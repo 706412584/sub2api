@@ -156,6 +156,8 @@ type CreateAccountRequest struct {
 	GroupIDs                []int64        `json:"group_ids"`
 	ExpiresAt               *int64         `json:"expires_at"`
 	AutoPauseOnExpired      *bool          `json:"auto_pause_on_expired"`
+	TurnLimitEnabled        *bool          `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns       *int           `json:"turn_limit_max_turns"`
 	ProbeEnabled            *bool          `json:"upstream_billing_probe_enabled"`
 	GroupSyncEnabled        *bool          `json:"upstream_billing_group_sync_enabled"`
 	ConfirmMixedChannelRisk *bool          `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
@@ -178,6 +180,8 @@ type UpdateAccountRequest struct {
 	GroupIDs                *[]int64       `json:"group_ids"`
 	ExpiresAt               *int64         `json:"expires_at"`
 	AutoPauseOnExpired      *bool          `json:"auto_pause_on_expired"`
+	TurnLimitEnabled        *bool          `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns       *int           `json:"turn_limit_max_turns"`
 	ProbeEnabled            *bool          `json:"upstream_billing_probe_enabled"`
 	GroupSyncEnabled        *bool          `json:"upstream_billing_group_sync_enabled"`
 	RateSyncEnabled         *bool          `json:"upstream_billing_rate_sync_enabled"`
@@ -1079,6 +1083,10 @@ func (h *AccountHandler) Create(c *gin.Context) {
 		response.BadRequest(c, "rate_multiplier must be >= 0")
 		return
 	}
+	if req.TurnLimitMaxTurns != nil && (*req.TurnLimitMaxTurns < 1 || *req.TurnLimitMaxTurns > service.MaxTurnLimitMaxTurns) {
+		response.BadRequest(c, "turn_limit_max_turns must be between 1 and 10000")
+		return
+	}
 	// base_rpm 输入校验：负值归零，超过 10000 截断
 	sanitizeExtraBaseRPM(req.Extra)
 	if err := service.ValidateUpstreamRequestIDHeaderExtra(req.Extra); err != nil {
@@ -1109,6 +1117,8 @@ func (h *AccountHandler) Create(c *gin.Context) {
 			GroupIDs:              req.GroupIDs,
 			ExpiresAt:             req.ExpiresAt,
 			AutoPauseOnExpired:    req.AutoPauseOnExpired,
+			TurnLimitEnabled:      req.TurnLimitEnabled,
+			TurnLimitMaxTurns:     req.TurnLimitMaxTurns,
 			ProbeEnabled:          req.ProbeEnabled,
 			GroupSyncEnabled:      req.GroupSyncEnabled,
 			SkipMixedChannelCheck: skipCheck,
@@ -1217,6 +1227,10 @@ func (h *AccountHandler) Update(c *gin.Context) {
 		response.BadRequest(c, "rate_multiplier must be >= 0")
 		return
 	}
+	if req.TurnLimitMaxTurns != nil && (*req.TurnLimitMaxTurns < 1 || *req.TurnLimitMaxTurns > service.MaxTurnLimitMaxTurns) {
+		response.BadRequest(c, "turn_limit_max_turns must be between 1 and 10000")
+		return
+	}
 	// base_rpm 输入校验：负值归零，超过 10000 截断
 	sanitizeExtraBaseRPM(req.Extra)
 	if err := service.ValidateUpstreamRequestIDHeaderExtra(req.Extra); err != nil {
@@ -1242,6 +1256,8 @@ func (h *AccountHandler) Update(c *gin.Context) {
 		GroupIDs:              req.GroupIDs,
 		ExpiresAt:             req.ExpiresAt,
 		AutoPauseOnExpired:    req.AutoPauseOnExpired,
+		TurnLimitEnabled:      req.TurnLimitEnabled,
+		TurnLimitMaxTurns:     req.TurnLimitMaxTurns,
 		ProbeEnabled:          req.ProbeEnabled,
 		GroupSyncEnabled:      req.GroupSyncEnabled,
 		RateSyncEnabled:       req.RateSyncEnabled,
@@ -2532,6 +2548,8 @@ func (h *AccountHandler) BatchCreate(c *gin.Context) {
 				GroupIDs:              item.GroupIDs,
 				ExpiresAt:             item.ExpiresAt,
 				AutoPauseOnExpired:    item.AutoPauseOnExpired,
+				TurnLimitEnabled:      item.TurnLimitEnabled,
+				TurnLimitMaxTurns:     item.TurnLimitMaxTurns,
 				SkipMixedChannelCheck: skipCheck,
 			})
 			if err != nil {

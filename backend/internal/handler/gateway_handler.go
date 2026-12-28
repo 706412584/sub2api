@@ -371,6 +371,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 	}
 	// 判断是否真的绑定了粘性会话：有 sessionKey 且已经绑定到某个账号
 	hasBoundSession := sessionKey != "" && sessionBoundAccountID > 0
+	turnLimit := newAccountTurnLimitTracker(body, service.RequestTurnLimitProtocolAnthropic)
 
 	if platform == service.PlatformGemini {
 		fs := NewFailoverState(h.maxAccountSwitchesGemini, hasBoundSession)
@@ -410,9 +411,14 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 					h.handleStreamingAwareError(c, cls.Status, cls.ErrType, cls.Message, streamStarted)
 					return
 				}
+				if fs.LastFailoverErr == nil && turnLimit.OnlyBlocked(fs.FailedAccountIDs) {
+					h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolAnthropic, turnLimit.Limit(), streamStarted)
+					return
+				}
 				action := fs.HandleSelectionExhausted(c.Request.Context())
 				switch action {
 				case FailoverContinue:
+					turnLimit.Restore(fs.FailedAccountIDs)
 					ctx := service.WithSingleAccountRetry(c.Request.Context(), true, h.metadataBridgeEnabled())
 					c.Request = c.Request.WithContext(ctx)
 					continue
@@ -430,6 +436,12 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			}
 			account := selection.Account
 			stickyGuard.RecordSelection(apiKey.GroupID, selection)
+			if _, blocked := turnLimit.Blocked(account); blocked {
+				releaseCompositePoolSelection(selection)
+				h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionKey)
+				fs.FailedAccountIDs[account.ID] = struct{}{}
+				continue
+			}
 			if rejectSelectedAccountIfModerated(c, account.ID, selectionReleaseFunc(selection), h.anthropicSecurityAuditError) {
 				return
 			}
@@ -802,9 +814,14 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 					h.handleStreamingAwareError(c, cls.Status, cls.ErrType, cls.Message, streamStarted)
 					return
 				}
+				if fs.LastFailoverErr == nil && !lastPolicyFailure.denied() && turnLimit.OnlyBlocked(fs.FailedAccountIDs) {
+					h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolAnthropic, turnLimit.Limit(), streamStarted)
+					return
+				}
 				action := fs.HandleSelectionExhausted(c.Request.Context())
 				switch action {
 				case FailoverContinue:
+					turnLimit.Restore(fs.FailedAccountIDs)
 					ctx := service.WithSingleAccountRetry(c.Request.Context(), true, h.metadataBridgeEnabled())
 					c.Request = c.Request.WithContext(ctx)
 					continue
@@ -827,6 +844,12 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 			}
 			account := selection.Account
 			stickyGuard.RecordSelection(schedAPIKey.GroupID, selection)
+			if _, blocked := turnLimit.Blocked(account); blocked {
+				releaseCompositePoolSelection(selection)
+				h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionKey)
+				fs.FailedAccountIDs[account.ID] = struct{}{}
+				continue
+			}
 			if rejectSelectedAccountIfModerated(c, account.ID, selectionReleaseFunc(selection), h.anthropicSecurityAuditError) {
 				return
 			}

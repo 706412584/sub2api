@@ -107,6 +107,7 @@ func (h *GatewayHandler) GeminiV1BetaInteractions(c *gin.Context) {
 	if channelMapping.Mapped {
 		modelName = channelMapping.MappedModel
 	}
+	turnLimit := newAccountTurnLimitTracker(body, service.RequestTurnLimitProtocolGemini)
 
 	subscription, _ := middleware.GetSubscriptionFromContext(c)
 	geminiConcurrency := NewConcurrencyHelper(h.concurrencyHelper.concurrencyService, SSEPingFormatNone, 0)
@@ -190,6 +191,10 @@ func (h *GatewayHandler) GeminiV1BetaInteractions(c *gin.Context) {
 				googleError(c, cls.Status, message)
 				return
 			}
+			if fs.LastFailoverErr == nil && turnLimit.OnlyBlocked(fs.FailedAccountIDs) {
+				h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolGemini, turnLimit.Limit(), streamStarted)
+				return
+			}
 			if fs.LastFailoverErr == nil && skippedIncompatible {
 				googleError(c, http.StatusBadRequest, "No compatible Gemini accounts available for Interactions API")
 				return
@@ -197,6 +202,7 @@ func (h *GatewayHandler) GeminiV1BetaInteractions(c *gin.Context) {
 			action := fs.HandleSelectionExhausted(c.Request.Context())
 			switch action {
 			case FailoverContinue:
+				turnLimit.Restore(fs.FailedAccountIDs)
 				ctx := service.WithSingleAccountRetry(c.Request.Context(), true, h.metadataBridgeEnabled())
 				c.Request = c.Request.WithContext(ctx)
 				continue
@@ -218,6 +224,12 @@ func (h *GatewayHandler) GeminiV1BetaInteractions(c *gin.Context) {
 			stickyGuard.MarkAccountCleared(apiKey.GroupID, account.ID)
 			fs.FailedAccountIDs[account.ID] = struct{}{}
 			skippedIncompatible = true
+			continue
+		}
+		if _, blocked := turnLimit.Blocked(account); blocked {
+			releaseCompositePoolSelection(selection)
+			h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionKey)
+			fs.FailedAccountIDs[account.ID] = struct{}{}
 			continue
 		}
 		if rejectSelectedAccountIfModerated(c, account.ID, selectionReleaseFunc(selection), googleSecurityAuditError) {

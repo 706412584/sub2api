@@ -27,6 +27,8 @@ type CodebuddyImportRequest struct {
 	Priority             *int     `json:"priority"`
 	RateMultiplier       *float64 `json:"rate_multiplier"`
 	LoadFactor           *int     `json:"load_factor"`
+	TurnLimitEnabled     *bool    `json:"turn_limit_enabled"`
+	TurnLimitMaxTurns    *int     `json:"turn_limit_max_turns"`
 	SkipDefaultGroupBind *bool    `json:"skip_default_group_bind"`
 }
 
@@ -190,6 +192,8 @@ func (h *AccountHandler) importCodebuddyAccounts(ctx context.Context, req Codebu
 		if req.LoadFactor != nil {
 			createReq.LoadFactor = req.LoadFactor
 		}
+		createReq.TurnLimitEnabled = req.TurnLimitEnabled
+		createReq.TurnLimitMaxTurns = req.TurnLimitMaxTurns
 		if req.SkipDefaultGroupBind != nil {
 			createReq.SkipDefaultGroupBind = *req.SkipDefaultGroupBind
 		}

@@ -420,6 +420,10 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 	if !ok {
 		return
 	}
+	turnLimit := newAccountTurnLimitTracker(body, service.RequestTurnLimitProtocolGemini)
+	if action == "countTokens" {
+		turnLimit.skip = true
+	}
 
 	// Get subscription (may be nil)
 	subscription, _ := middleware.GetSubscriptionFromContext(c)
@@ -609,6 +613,10 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 				reqLog.Info("gemini.account_select_aborted_client_disconnected", zap.Error(err))
 				return
 			}
+			if fs.LastFailoverErr == nil && turnLimit.OnlyBlocked(fs.FailedAccountIDs) {
+				h.writeAccountTurnLimitError(c, service.RequestTurnLimitProtocolGemini, turnLimit.Limit(), streamStarted)
+				return
+			}
 			if cachedContentBinding != nil {
 				if fs.LastFailoverErr != nil {
 					h.handleGeminiCachedContentFailoverExhausted(c, fs.LastFailoverErr)
@@ -638,6 +646,7 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 			action := fs.HandleSelectionExhausted(c.Request.Context())
 			switch action {
 			case FailoverContinue:
+				turnLimit.Restore(fs.FailedAccountIDs)
 				ctx := service.WithSingleAccountRetry(c.Request.Context(), true, h.metadataBridgeEnabled())
 				c.Request = c.Request.WithContext(ctx)
 				continue
@@ -651,6 +660,12 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 		}
 		account := selection.Account
 		stickyGuard.RecordSelection(apiKey.GroupID, selection)
+		if _, blocked := turnLimit.Blocked(account); blocked {
+			releaseCompositePoolSelection(selection)
+			h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionKey)
+			fs.FailedAccountIDs[account.ID] = struct{}{}
+			continue
+		}
 		if rejectSelectedAccountIfModerated(c, account.ID, selectionReleaseFunc(selection), googleSecurityAuditError) {
 			return
 		}
